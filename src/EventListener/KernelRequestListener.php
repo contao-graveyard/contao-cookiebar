@@ -264,7 +264,7 @@ class KernelRequestListener
 
         if (
             'html' !== $request->getRequestFormat() ||
-            !str_contains((string) $response->headers->get('Content-Type'), 'text/html') ||
+            ($response->headers->has('Content-Type') && !str_contains((string) $response->headers->get('Content-Type'), 'text/html')) ||
             false !== stripos((string) $response->headers->get('Content-Disposition'), 'attachment;')
         ) {
             return false;
