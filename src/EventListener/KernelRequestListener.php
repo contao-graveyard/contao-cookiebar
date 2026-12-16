@@ -404,7 +404,7 @@ class KernelRequestListener
                     preg_match($atagRegex, $buffer, $matches);
 
                     // Overwrite href attribute
-                    $buffer = preg_replace($atagRegex, 'id="splashImage_$1href="' . $strBlockUrl . urlencode($matches[2]) . '"', $buffer);
+                    $buffer = preg_replace($atagRegex, 'id="splashImage_$1href="' . $strBlockUrl . urlencode(html_entity_decode($matches[2], ENT_QUOTES | ENT_HTML5)) . '"', $buffer);
                     $buffer = str_replace('iframe.src', 'iframe.setAttribute("data-ccb-id", "' . $cookie['id'] . '"); iframe.src', $buffer);
                 }
                 else
@@ -431,7 +431,7 @@ class KernelRequestListener
                             !str_contains($iframePattern, 'src=' . $quote . $strBlockUrl)
                         ) {
                             $search = 'src=' . $quote;
-                            $replace = 'data-ccb-id=' . $quote . $cookie['id'] . $quote . '  src=' . $quote . $strBlockUrl . urlencode($matches[3][$i]) . $quote . ' data-src=' . $quote;
+                            $replace = 'data-ccb-id=' . $quote . $cookie['id'] . $quote . '  src=' . $quote . $strBlockUrl . urlencode(html_entity_decode($matches[3][$i], ENT_QUOTES | ENT_HTML5)) . $quote . ' data-src=' . $quote;
 
                             $iframe = str_replace($search, $replace, $iframePattern);
                             $buffer = str_replace($iframePattern, $iframe, $buffer);

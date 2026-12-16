@@ -62,8 +62,7 @@ readonly class CookiebarController
             return new Response('The URL must contain a valid locale.', Response::HTTP_BAD_REQUEST);
         }
 
-        // Protect against XSS attacks
-        $strUrl = StringUtil::stripInsertTags(StringUtil::specialchars($request->get('redirect')));
+        $strUrl = StringUtil::stripInsertTags((string) $request->get('redirect'));
 
         if (!Validator::isUrl($strUrl))
         {
@@ -73,7 +72,9 @@ readonly class CookiebarController
         return new Response($this->renderTwigTemplate($objCookie->blockTemplate ?: 'ccb/element_blocker', [
             'locale' => $locale,
             'cookie' => $objCookie,
-            'redirect' => $strUrl,
+            // Protect against XSS attacks
+            'redirect' => StringUtil::specialchars($strUrl),
+            'redirectUrl' => $strUrl,
         ]));
     }
 
