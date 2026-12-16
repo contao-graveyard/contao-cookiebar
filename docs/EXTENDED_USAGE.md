@@ -101,4 +101,4 @@ Route | Parameter | Description
 ---------- | ----------- | -----------
 `/cookiebar/delete` | `tokens` (POST body) | Deletes the given cookies by their token. Same-origin requests only; only tokens of published, optional cookies are deleted
 `/cookiebar/log` | `configId`,`version` | Creates a new log entry
-`/cookiebar/block/[id]` | `redirect` | Block-Page for iFrames
+`/cookiebar/block/[locale]/[id]` | `redirect`, `_hash` | Block page for iframes. The URL must be signed with the `uri_signer` service, otherwise it answers 403

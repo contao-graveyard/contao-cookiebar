@@ -78,6 +78,46 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertMatchesRegularExpression('#<a[^>]+href="[^"]*/privacy(\.html)?"#', $content);
     }
 
+    public function testSignsBlockUrls(): void
+    {
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertSame(1, preg_match('#<iframe[^>]+src="(/cookiebar/block/en/\d+\?[^"]+)"#', $content, $matches), 'The iframe must point to the block page.');
+
+        $url = html_entity_decode($matches[1], \ENT_QUOTES | \ENT_HTML5);
+        $referer = self::managedEdition()->uri('/');
+
+        $signed = $this->requestWithReferer($url, $referer);
+        $this->assertSame(200, $signed->getStatusCode(), $signed->getContent(false));
+        $this->assertStringContainsString('youtube', $signed->getContent());
+
+        $tampered = $this->requestWithReferer(str_replace('dQw4w9WgXcQ', 'tampered', $url), $referer);
+        $this->assertSame(403, $tampered->getStatusCode());
+
+        parse_str((string) parse_url($url, \PHP_URL_QUERY), $query);
+        unset($query['_hash']);
+
+        $unsigned = $this->requestWithReferer(parse_url($url, \PHP_URL_PATH).'?'.http_build_query($query), $referer);
+        $this->assertSame(403, $unsigned->getStatusCode());
+    }
+
+    public function testRejectsInvalidBlockRedirects(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/content-map-iframe.yaml',
+        ]));
+
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertSame(1, preg_match('#<iframe[^>]+src="(/cookiebar/block/en/\d+\?[^"]*maps\.example[^"]*)"#', $content, $matches), 'The map iframe must point to the block page.');
+
+        $block = $this->requestWithReferer(html_entity_decode($matches[1], \ENT_QUOTES | \ENT_HTML5), self::managedEdition()->uri('/'));
+
+        $this->assertSame(400, $block->getStatusCode(), $block->getContent(false));
+    }
+
     public function testLogsOnlyPublishedCookiesOfTheConfig(): void
     {
         $fixtures = self::managedEdition()->database()->fixtures();
@@ -189,6 +229,11 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
 
         return $response;
+    }
+
+    private function requestWithReferer(string $url, string $referer): ResponseInterface
+    {
+        return self::managedEdition()->send(HttpRequest::get($url)->withHeader('Referer', $referer));
     }
 
     private function scriptPosition(string $content): int

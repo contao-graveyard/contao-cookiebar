@@ -26,6 +26,7 @@ use Oveleon\ContaoCookiebar\Utils\TwigRenderTrait;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -38,6 +39,7 @@ readonly class CookiebarController
         private ContaoFramework $framework,
         private TranslatorInterface $translator,
         private bool $consentLog,
+        private UriSigner $uriSigner,
     ){}
 
     /**
@@ -55,6 +57,11 @@ readonly class CookiebarController
         if (null === $objCookie || null === $request->headers->get('referer'))
         {
             throw new PageNotFoundException();
+        }
+
+        if (!$this->uriSigner->check($request->getPathInfo() . '?' . $request->getQueryString()))
+        {
+            return new Response('The URL signature is invalid.', Response::HTTP_FORBIDDEN);
         }
 
         if (!Validator::isLocale($locale))

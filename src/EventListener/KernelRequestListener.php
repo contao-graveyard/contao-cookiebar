@@ -30,6 +30,7 @@ use Oveleon\ContaoCookiebar\Model\CookiebarModel;
 use Oveleon\ContaoCookiebar\Utils\ScriptUtils;
 use Symfony\Component\Asset\Packages;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -54,6 +55,7 @@ class KernelRequestListener
         private readonly string              $storageKey,
         private readonly bool                $considerDnt,
         private readonly bool                $disableFocusTrap,
+        private readonly UriSigner           $uriSigner,
     ){}
 
     public function onKernelRequest(RequestEvent $event): void
@@ -392,7 +394,7 @@ class KernelRequestListener
                     continue;
                 }
 
-                $strBlockUrl = '/cookiebar/block/' . $this->objPage->language . '/' . $cookie['id'] . '?redirect=';
+                $strBlockUrl = '/cookiebar/block/' . $this->objPage->language . '/' . $cookie['id'] . '?';
 
                 // Check if the element is delivered with a preview image
                 if (str_contains($buffer, 'id="splashImage'))
@@ -404,7 +406,7 @@ class KernelRequestListener
                     preg_match($atagRegex, $buffer, $matches);
 
                     // Overwrite href attribute
-                    $buffer = preg_replace($atagRegex, 'id="splashImage_$1href="' . $strBlockUrl . urlencode(html_entity_decode($matches[2], ENT_QUOTES | ENT_HTML5)) . '"', $buffer);
+                    $buffer = preg_replace($atagRegex, 'id="splashImage_$1href="' . $this->signBlockUrl($strBlockUrl, $matches[2]) . '"', $buffer);
                     $buffer = str_replace('iframe.src', 'iframe.setAttribute("data-ccb-id", "' . $cookie['id'] . '"); iframe.src', $buffer);
                 }
                 else
@@ -431,7 +433,7 @@ class KernelRequestListener
                             !str_contains($iframePattern, 'src=' . $quote . $strBlockUrl)
                         ) {
                             $search = 'src=' . $quote;
-                            $replace = 'data-ccb-id=' . $quote . $cookie['id'] . $quote . '  src=' . $quote . $strBlockUrl . urlencode(html_entity_decode($matches[3][$i], ENT_QUOTES | ENT_HTML5)) . $quote . ' data-src=' . $quote;
+                            $replace = 'data-ccb-id=' . $quote . $cookie['id'] . $quote . '  src=' . $quote . $this->signBlockUrl($strBlockUrl, $matches[3][$i]) . $quote . ' data-src=' . $quote;
 
                             $iframe = str_replace($search, $replace, $iframePattern);
                             $buffer = str_replace($iframePattern, $iframe, $buffer);
@@ -444,6 +446,11 @@ class KernelRequestListener
         }
 
         return $buffer;
+    }
+
+    private function signBlockUrl(string $blockUrl, string $src): string
+    {
+        return htmlspecialchars($this->uriSigner->sign($blockUrl . 'redirect=' . urlencode(html_entity_decode($src, ENT_QUOTES | ENT_HTML5))));
     }
 
     /**
