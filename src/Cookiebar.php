@@ -390,6 +390,8 @@ class Cookiebar
             return;
         }
 
+        $varToken = array_intersect(array_map('trim', array_filter($varToken, 'is_string')), static::getDeletableTokens());
+
         $arrDomains = static::getDomainCollection($_SERVER['HTTP_HOST']);
 
         foreach ($varToken as $token)
@@ -401,6 +403,27 @@ class Cookiebar
                 setcookie(trim((string) $token), "", ['expires' => time() - 3600, 'path' => '/', 'domain' => $domain]);
             }
         }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function getDeletableTokens(): array
+    {
+        /** @var Connection $db */
+        $db = System::getContainer()->get('database_connection');
+
+        $tokens = [];
+
+        foreach ($db->fetchFirstColumn("SELECT c.token FROM tl_cookie c INNER JOIN tl_cookie_group g ON g.id = c.pid WHERE c.published = 1 AND g.published = 1 AND c.token != '' AND COALESCE(g.identifier, '') != 'lock'") as $token)
+        {
+            foreach (explode(',', (string) $token) as $name)
+            {
+                $tokens[] = trim($name);
+            }
+        }
+
+        return array_values(array_unique($tokens));
     }
 
     /**

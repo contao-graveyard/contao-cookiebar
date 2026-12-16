@@ -89,6 +89,11 @@ readonly class CookiebarController
         {
             // Delete cookies by their tokens
             case 'delete':
+                if (!$this->isSameOrigin($request))
+                {
+                    return new JsonResponse(['error' => 1, 'message' => 'Cross-origin request'], Response::HTTP_FORBIDDEN);
+                }
+
                 // The `delete` route is now called via POST, so the query string must be split.
                 $queryString = urldecode($request->getContent());
                 parse_str($queryString, $request);
@@ -118,6 +123,18 @@ readonly class CookiebarController
         }
 
         return new JsonResponse(['type' => $module, 'status' => 'OK']);
+    }
+
+    private function isSameOrigin(Request $request): bool
+    {
+        if (null !== ($site = $request->headers->get('Sec-Fetch-Site')))
+        {
+            return 'same-origin' === $site;
+        }
+
+        $origin = $request->headers->get('Origin');
+
+        return null === $origin || $origin === $request->getSchemeAndHttpHost();
     }
 
     /**

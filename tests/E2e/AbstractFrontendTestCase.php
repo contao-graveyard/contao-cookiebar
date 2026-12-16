@@ -91,6 +91,66 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertSame(0, (int) self::managedEdition()->database()->connection()->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
     }
 
+    public function testDeletesOnlyOptionalPublishedCookies(): void
+    {
+        $response = self::managedEdition()->send(
+            HttpRequest::create('POST', '/cookiebar/delete')
+                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
+                ->withBody(http_build_query(['tokens' => ['e2e_tracking', 'PHPSESSID', 'e2e_unpublished']])),
+        );
+
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+
+        $deleted = array_map(
+            static fn (string $cookie): string => strstr($cookie, '=', true),
+            array_filter($response->getHeaders()['set-cookie'] ?? [], static fn (string $cookie): bool => str_contains($cookie, '=deleted')),
+        );
+
+        $this->assertSame(['e2e_tracking'], array_values(array_unique($deleted)));
+
+        $nested = self::managedEdition()->send(
+            HttpRequest::create('POST', '/cookiebar/delete')
+                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
+                ->withBody(http_build_query(['tokens' => [['e2e_tracking']]])),
+        );
+
+        $this->assertSame(200, $nested->getStatusCode(), $nested->getContent(false));
+    }
+
+    public function testKeepsCookiesOfUnpublishedGroups(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/cookie-group-unpublished.yaml',
+        ]));
+
+        $response = self::managedEdition()->send(
+            HttpRequest::create('POST', '/cookiebar/delete')
+                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
+                ->withBody(http_build_query(['tokens' => ['e2e_tracking', 'e2e_hidden_group']])),
+        );
+
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+        $this->assertStringContainsString('e2e_tracking=deleted', implode("\n", $response->getHeaders()['set-cookie'] ?? []));
+        $this->assertStringNotContainsString('e2e_hidden_group', implode("\n", $response->getHeaders()['set-cookie'] ?? []));
+    }
+
+    public function testRejectsCrossSiteDeleteRequests(): void
+    {
+        $request = HttpRequest::create('POST', '/cookiebar/delete')
+            ->withHeader('Content-Type', 'application/x-www-form-urlencoded')
+            ->withBody(http_build_query(['tokens' => ['e2e_tracking']]))
+        ;
+
+        $crossSite = self::managedEdition()->send($request->withHeader('Sec-Fetch-Site', 'cross-site'));
+        $this->assertSame(403, $crossSite->getStatusCode());
+        $this->assertArrayNotHasKey('set-cookie', $crossSite->getHeaders(false));
+
+        $foreignOrigin = self::managedEdition()->send($request->withHeader('Origin', 'https://evil.example'));
+        $this->assertSame(403, $foreignOrigin->getStatusCode());
+    }
+
     protected function requestPage(string $path, string|null $host = null): ResponseInterface
     {
         $request = HttpRequest::get($path);
