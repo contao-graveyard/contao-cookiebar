@@ -42,7 +42,7 @@ services:
 
     contao_cookiebar.listener.kernel_request:
         class: Oveleon\ContaoCookiebar\EventListener\KernelRequestListener
-        public: true;
+        public: true
         arguments:
             - '@contao.translation.translator'
             - '@contao.security.token_checker'
