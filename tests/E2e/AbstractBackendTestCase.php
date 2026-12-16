@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oveleon\ContaoCookiebar\Tests\E2e;
 
 use Contao\E2eTesting\Browser\BackendBrowser;
+use Contao\InstallationRecipe\Fixture\FixtureSet;
 
 abstract class AbstractBackendTestCase extends AbstractCookiebarTestCase
 {
@@ -20,6 +21,33 @@ abstract class AbstractBackendTestCase extends AbstractCookiebarTestCase
         $this->assertMatchesRegularExpression('~E2E script <span style="color:#999;padding-left:3px">\[[^\]]+\]</span>~', $list->innerHTML());
         $this->assertStringContainsString('Unpublished <img src=x onerror=alert(3)>', $list->innerText());
         $this->assertSame(0, $list->locator('img[src="x"]')->count(), 'The title must not be rendered as HTML.');
+    }
+
+    public function testNeutralizesFormulasInTheConsentLogExport(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/consent-log.yaml',
+        ]));
+
+        $backend = self::managedEdition()->createBackendBrowser();
+        $backend->loginOrReuseSessionAs('k.jones', 'backend');
+
+        $backend->visit('/contao?do=cookiebar&table=tl_cookie_log');
+
+        $page = $backend->page();
+
+        $this->assertStringContainsString('=HYPERLINK("https://example.com")', $page->locator('#main')->innerText());
+
+        $export = $page->request()->get(self::managedEdition()->uri($page->locator('a[href*="key=export"]')->first()->getAttribute('href')));
+
+        $this->assertSame(200, $export->status());
+
+        $csv = $export->text();
+
+        $this->assertStringContainsString("'=HYPERLINK", $csv);
+        $this->assertDoesNotMatchRegularExpression('/(^|;)"?=HYPERLINK/m', $csv);
     }
 
     public function testManagesTheCookiebarInTheBackend(): void
