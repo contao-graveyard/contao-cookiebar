@@ -36,6 +36,8 @@ use Oveleon\ContaoCookiebar\Model\GlobalConfigModel;
 use Oveleon\ContaoCookiebar\Utils\TwigRenderTrait;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Exception\ExceptionInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
  * ToDo: Rewrite this as a service in the future...
@@ -251,22 +253,7 @@ class Cookiebar
         $objTemplate->groups = $objConfig->groups;
 
         // Collect info links
-        $arrLinks = [];
-
-        if ([] !== ($varLinks = StringUtil::deserialize($objConfig->infoUrls, true)))
-        {
-            foreach ($varLinks as $link)
-            {
-                $objPage = PageModel::findById($link);
-
-                if (null !== $objPage)
-                {
-                    $arrLinks[ $objPage->title ] = $objPage->getAbsoluteUrl();
-                }
-            }
-        }
-
-        $objTemplate->infoUrls = $arrLinks;
+        $objTemplate->infoUrls = self::getInfoUrls($objConfig);
 
         /**
          * @deprecated Deprecated since Cookiebar 2.3, to be removed in Cookiebar 3.0
@@ -497,6 +484,35 @@ class Cookiebar
         }
 
         $objLog->save();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function getInfoUrls(CookiebarModel $objConfig): array
+    {
+        $arrLinks = [];
+        $urlGenerator = System::getContainer()->get('contao.routing.content_url_generator');
+
+        foreach (StringUtil::deserialize($objConfig->infoUrls, true) as $id)
+        {
+            $objPage = PageModel::findById($id);
+
+            if (null === $objPage)
+            {
+                continue;
+            }
+
+            try
+            {
+                $arrLinks[$objPage->title] = $urlGenerator->generate($objPage, [], UrlGeneratorInterface::ABSOLUTE_URL);
+            }
+            catch (ExceptionInterface)
+            {
+            }
+        }
+
+        return $arrLinks;
     }
 
     private static function parseGlobalResources(array|null &$resources): void

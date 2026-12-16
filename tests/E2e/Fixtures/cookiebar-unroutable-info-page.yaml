@@ -1,0 +1,19 @@
+tl_page:
+    page_error_404:
+        pid: '@page_info_root'
+        sorting: 384
+        tstamp: 1765000000
+        title: Unroutable
+        type: error_404
+        published: 1
+
+tl_cookiebar:
+    cookiebar_default:
+        tstamp: 1765000000
+        title: Default
+        version: 1
+        infoUrls:
+            - '@page_privacy'
+            - '@page_error_404'
+        position: bodyBelowContent
+        scriptPosition: head

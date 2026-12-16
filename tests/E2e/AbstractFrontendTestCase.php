@@ -168,6 +168,19 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertMatchesRegularExpression('#<a[^>]+href="[^"]*/privacy(\.html)?"#', $content);
     }
 
+    public function testSkipsUnroutableInfoPages(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-unroutable-info-page.yaml',
+        ]));
+
+        $content = $this->requestPage('/', 'legacy.local')->getContent();
+
+        $this->assertMatchesRegularExpression('#<a[^>]+href="[^"]*/privacy(\.html)?"#', $content);
+        $this->assertStringNotContainsString('>Unroutable<', $content);
+    }
+
     public function testTranslatesTheAcceptLabelInThePageLanguage(): void
     {
         self::managedEdition()->resetDatabase(new FixtureSet([
