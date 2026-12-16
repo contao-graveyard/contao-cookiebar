@@ -25,6 +25,7 @@ use Contao\StringUtil;
 use Contao\System;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use FOS\HttpCache\ResponseTagger;
 use Oveleon\ContaoCookiebar\Exception\NoCookiebarSpecifiedException;
 use Oveleon\ContaoCookiebar\Model\CookiebarModel;
@@ -463,18 +464,11 @@ class Cookiebar
 
         if (null !== $data)
         {
-            // Remove values which are not of type integer (#128)
-            foreach ($data as $index => $cookieId)
-            {
-                if (!((int) $cookieId == $cookieId))
-                {
-                    unset($data[$index]);
-                }
-            }
+            $data = array_map('intval', array_filter($data, static fn ($cookieId): bool => \is_int($cookieId) || (\is_string($cookieId) && ctype_digit($cookieId))));
 
             /** @var Connection $db */
             $db = System::getContainer()->get('database_connection');
-            $result = $db->fetchAllAssociative("SELECT id, title, token FROM tl_cookie WHERE id IN (?)", [$data], [ArrayParameterType::INTEGER]);
+            $result = $db->fetchAllAssociative("SELECT c.id, c.title, c.token FROM tl_cookie c INNER JOIN tl_cookie_group g ON g.id = c.pid WHERE g.pid = ? AND g.published = 1 AND c.published = 1 AND c.id IN (?)", [$configId, $data], [ParameterType::INTEGER, ArrayParameterType::INTEGER]);
             $objLog->config = serialize($result);
         }
 

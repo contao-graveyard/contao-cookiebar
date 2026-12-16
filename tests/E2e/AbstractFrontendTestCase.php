@@ -78,6 +78,30 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertMatchesRegularExpression('#<a[^>]+href="[^"]*/privacy(\.html)?"#', $content);
     }
 
+    public function testLogsOnlyPublishedCookiesOfTheConfig(): void
+    {
+        $fixtures = self::managedEdition()->database()->fixtures();
+
+        $query = http_build_query([
+            'configId' => $fixtures->value('cookiebar_default'),
+            'referrer' => '/',
+            'cookies' => [
+                (string) $fixtures->value('cookie_script'),
+                (string) $fixtures->value('cookie_unpublished'),
+                '999999',
+            ],
+        ]);
+
+        $response = self::managedEdition()->send(HttpRequest::get('/cookiebar/log?'.$query));
+
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame(['type' => 'log', 'status' => 'OK'], $response->toArray());
+
+        $config = self::managedEdition()->database()->connection()->fetchOne('SELECT config FROM tl_cookie_log ORDER BY id DESC LIMIT 1');
+
+        $this->assertSame([(int) $fixtures->value('cookie_script')], array_map('intval', array_column(unserialize($config), 'id')));
+    }
+
     public function testRejectsInvalidConsentLogUrls(): void
     {
         $query = http_build_query([
