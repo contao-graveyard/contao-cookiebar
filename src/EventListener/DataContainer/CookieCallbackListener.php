@@ -16,6 +16,7 @@ namespace Oveleon\ContaoCookiebar\EventListener\DataContainer;
 
 use Contao\Controller;
 use Contao\CoreBundle\DataContainer\PaletteManipulator;
+use Contao\CoreBundle\DataContainer\RecordLabel;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\CoreBundle\Twig\Finder\FinderFactory;
 use Contao\DataContainer;
@@ -141,8 +142,8 @@ readonly class CookieCallbackListener
     /**
      * Customize a cookie list item
      */
-    #[AsCallback(table: 'tl_cookie', target: 'list.sorting.child_record')]
-    public function listCookieItem(array $arrRow): string
+    #[AsCallback(table: 'tl_cookie', target: 'list.label.label')]
+    public function listCookieItem(array $arrRow): RecordLabel|string
     {
         $vendorIdAdditionFields = [
             'facebookPixel',
@@ -174,11 +175,13 @@ readonly class CookieCallbackListener
             default => ''
         };
 
-        return vsprintf('<div class="tl_content_left">%s <span style="color:#999;padding-left:3px">[%s%s]</span></div>', [
-            $arrRow['title'],
-            $GLOBALS['TL_LANG']['tl_cookie'][$arrRow['type']][0],
-            $add ?  ' | <span style="color:#f47c00;">' . $add . '</span>' : ''
+        $label = vsprintf('%s <span style="color:#999;padding-left:3px">[%s%s]</span>', [
+            StringUtil::specialchars($arrRow['title']),
+            StringUtil::specialchars($GLOBALS['TL_LANG']['tl_cookie'][$arrRow['type']][0] ?? $arrRow['type']),
+            $add ?  ' | <span style="color:#f47c00;">' . StringUtil::specialchars($add) . '</span>' : ''
         ]);
+
+        return class_exists(RecordLabel::class) ? RecordLabel::fromHtml($label) : $label;
     }
 
     /**

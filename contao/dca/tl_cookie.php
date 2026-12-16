@@ -330,7 +330,6 @@ $GLOBALS['TL_DCA']['tl_cookie'] = [
             'fields'                  => ['sorting'],
             'headerFields'            => ['title'],
             'panelLayout'             => 'limit',
-            'child_record_class'      => 'no_padding',
         ],
         'label' => [
             'fields'                  => ['title'],
