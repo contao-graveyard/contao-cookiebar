@@ -17,7 +17,7 @@
         {% block blocker_content %}
             <div class="cc-icon {{ cookie.iframeType }}"></div>
             <div class="cc-title">{{ cookie.title }}</div>
-            <div class="cc-description">{{ cookie.blockDescription|default|csp_inline_styles|insert_tag|encode_email|raw }}</div>
+            <div class="cc-description">{{ cookie.blockDescription|default|sanitize_html('contao')|csp_inline_styles|encode_email|insert_tag_raw }}</div>
             <button class="cc-btn cc-focus" onclick="parent.cookiebar.unblock(window.frames.frameElement, {{ cookie.id }}, '{{ redirect }}')">{{ 'tl_cookiebar.acceptAndDisplayLabel'|trans({}, 'contao_default', locale) }}</button>
         {% endblock %}
     </div>

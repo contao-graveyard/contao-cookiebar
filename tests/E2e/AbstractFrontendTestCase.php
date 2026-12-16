@@ -17,6 +17,15 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertLessThan(strpos($content, '</head>'), $this->scriptPosition($content), 'The script must be in the head.');
     }
 
+    public function testSanitizesTheDescription(): void
+    {
+        $content = $this->requestPage('/', 'legacy.local')->getContent();
+
+        $this->assertStringContainsString('<p>Allowed description</p>', $content);
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $content);
+        $this->assertStringNotContainsString('onerror="alert(2)"', $content);
+    }
+
     public function testEscapesTheInsertTagLabel(): void
     {
         $content = $this->requestPage('/')->getContent();
