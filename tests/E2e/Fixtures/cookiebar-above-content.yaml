@@ -1,0 +1,7 @@
+tl_cookiebar:
+    cookiebar_default:
+        tstamp: 1765000000
+        title: Default
+        version: 1
+        position: bodyAboveContent
+        scriptPosition: body

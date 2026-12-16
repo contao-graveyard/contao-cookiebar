@@ -320,6 +320,11 @@ class KernelRequestListener
             return '';
         }
 
+        if (null === $this->scriptUtils->getOutputTemplate())
+        {
+            $this->onGeneratePage();
+        }
+
         $strHtml = ($this->scriptUtils->getOutputTemplate() ?? '');
 
         if (null !== $this->scriptUtils->getScriptCookieBar())

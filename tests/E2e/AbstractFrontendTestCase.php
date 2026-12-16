@@ -10,12 +10,38 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 
 abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 {
+    public function testRendersTheCookiebarInModernLayouts(): void
+    {
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertRenderedOnce($content);
+        $this->assertLessThan(strpos($content, '</head>'), $this->scriptPosition($content), 'The script must be in the head.');
+        $this->assertGreaterThan(strpos($content, 'id="trigger"'), strpos($content, 'class="contao-cookiebar'), 'The cookiebar must follow the content.');
+    }
+
     public function testRendersTheCookiebarInLegacyLayouts(): void
     {
         $content = $this->requestPage('/', 'legacy.local')->getContent();
 
         $this->assertRenderedOnce($content);
         $this->assertLessThan(strpos($content, '</head>'), $this->scriptPosition($content), 'The script must be in the head.');
+    }
+
+    public function testRendersTheCookiebarAboveTheContent(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-above-content.yaml',
+        ]));
+
+        foreach ([null, 'legacy.local'] as $host)
+        {
+            $content = $this->requestPage('/', $host)->getContent();
+
+            $this->assertRenderedOnce($content);
+            $this->assertGreaterThan(strpos($content, '</head>'), $this->scriptPosition($content), 'The script must be in the body.');
+            $this->assertMatchesRegularExpression('#<body[^>]*>\s*(<!--[^>]*-->\s*)?<[a-z]+[^>]+class="contao-cookiebar#', $content, 'The cookiebar must directly follow the body tag.');
+        }
     }
 
     public function testSanitizesTheDescription(): void
