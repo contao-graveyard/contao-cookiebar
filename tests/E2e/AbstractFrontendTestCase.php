@@ -17,6 +17,13 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertLessThan(strpos($content, '</head>'), $this->scriptPosition($content), 'The script must be in the head.');
     }
 
+    public function testEscapesTheInsertTagLabel(): void
+    {
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertMatchesRegularExpression('#<p id="trigger"><a[^>]+class="ccb-trigger[^>]*>&lt;img src=x onerror=alert\(1\)&gt;</a></p>#', $content);
+    }
+
     public function testLinksTheInfoPages(): void
     {
         $content = $this->requestPage('/', 'legacy.local')->getContent();
