@@ -1,0 +1,184 @@
+tl_theme:
+    theme_default:
+        tstamp: 1765000000
+        name: Default
+
+tl_layout:
+    layout_modern:
+        pid: '@theme_default'
+        tstamp: 1765000000
+        name: Modern
+        type: modern
+        template: page/layout
+        modules: a:1:{i:0;a:3:{s:3:"mod";s:1:"0";s:3:"col";s:4:"main";s:6:"enable";s:1:"1";}}
+    layout_legacy:
+        pid: '@theme_default'
+        tstamp: 1765000000
+        name: Legacy
+        type: default
+        rows: 1rw
+        cols: 1cl
+        template: fe_page
+        modules: a:1:{i:0;a:3:{s:3:"mod";s:1:"0";s:3:"col";s:4:"main";s:6:"enable";s:1:"1";}}
+
+tl_page:
+    page_root:
+        pid: 0
+        sorting: 128
+        tstamp: 1765000000
+        title: Modern
+        alias: modern
+        type: root
+        useSSL: 0
+        language: en
+        dns: ''
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_modern'
+        enableCsp: 1
+        csp: "script-src 'self'"
+        activateCookiebar: 1
+        cookiebarConfig: '@cookiebar_default'
+        published: 1
+    page_home:
+        pid: '@page_root'
+        sorting: 128
+        tstamp: 1765000000
+        title: Home
+        alias: index
+        type: regular
+        published: 1
+    page_info_root:
+        pid: 0
+        sorting: 512
+        tstamp: 1765000000
+        title: Info
+        alias: info
+        type: root
+        useSSL: 0
+        language: en
+        dns: info.local
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_modern'
+        published: 1
+    page_privacy:
+        pid: '@page_info_root'
+        sorting: 256
+        tstamp: 1765000000
+        title: Privacy
+        alias: privacy
+        type: regular
+        published: 1
+    page_legacy_root:
+        pid: 0
+        sorting: 256
+        tstamp: 1765000000
+        title: Legacy
+        alias: legacy
+        type: root
+        useSSL: 0
+        language: en
+        dns: legacy.local
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_legacy'
+        activateCookiebar: 1
+        cookiebarConfig: '@cookiebar_default'
+        published: 1
+    page_legacy_home:
+        pid: '@page_legacy_root'
+        sorting: 128
+        tstamp: 1765000000
+        title: Legacy home
+        alias: index
+        type: regular
+        published: 1
+
+tl_article:
+    article_home:
+        pid: '@page_home'
+        sorting: 128
+        tstamp: 1765000000
+        title: Home
+        alias: home
+        inColumn: main
+        published: 1
+
+tl_content:
+    content_youtube:
+        pid: '@article_home'
+        ptable: tl_article
+        sorting: 128
+        tstamp: 1765000000
+        type: youtube
+        youtube: dQw4w9WgXcQ
+    content_html:
+        pid: '@article_home'
+        ptable: tl_article
+        sorting: 256
+        tstamp: 1765000000
+        type: unfiltered_html
+        unfilteredHtml: '<p id="trigger">{{cookiebar::show::<img src=x onerror=alert(1)>}}</p>'
+
+tl_user:
+    user_admin:
+        tstamp: 1765000000
+        username: k.jones
+        name: Kevin Jones
+        email: k.jones@example.com
+        language: en
+        password: backend
+        admin: 1
+
+tl_cookie_group:
+    group_essential:
+        pid: '@cookiebar_default'
+        sorting: 128
+        tstamp: 1765000000
+        identifier: lock
+        title: Essential
+        published: 1
+    group_analytics:
+        pid: '@cookiebar_default'
+        sorting: 256
+        tstamp: 1765000000
+        title: Analytics
+        published: 1
+
+tl_cookie:
+    cookie_session:
+        pid: '@group_essential'
+        sorting: 128
+        tstamp: 1765000000
+        identifier: lock
+        title: Session
+        type: default
+        token: PHPSESSID
+        published: 1
+    cookie_script:
+        pid: '@group_analytics'
+        sorting: 128
+        tstamp: 1765000000
+        title: E2E script
+        type: script
+        token: e2e_tracking
+        scriptConfirmed: window.cookiebarE2e = 'confirmed';
+        scriptPosition: '1'
+        published: 1
+    cookie_youtube:
+        pid: '@group_analytics'
+        sorting: 256
+        tstamp: 1765000000
+        title: YouTube
+        type: iframe
+        iframeType: youtube
+        published: 1
+    cookie_unpublished:
+        pid: '@group_analytics'
+        sorting: 384
+        tstamp: 1765000000
+        title: 'Unpublished <img src=x onerror=alert(3)>'
+        type: default
+        token: e2e_unpublished
+        published: 0
