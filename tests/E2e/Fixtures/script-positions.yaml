@@ -1,0 +1,57 @@
+tl_cookie_config:
+    config_below:
+        tstamp: 1765000000
+        title: Config below
+        type: script
+        scriptConfig: "(window.cookiebarPositions ??= []).push('config-below');"
+        scriptPosition: '1'
+        scriptLoadingMode: '1'
+    config_above:
+        tstamp: 1765000000
+        title: Config above
+        type: script
+        scriptConfig: "(window.cookiebarPositions ??= []).push('config-above');"
+        scriptPosition: '2'
+        scriptLoadingMode: '1'
+    config_head:
+        tstamp: 1765000000
+        title: Config head
+        type: script
+        scriptConfig: "(window.cookiebarPositions ??= []).push('config-head');"
+        scriptPosition: '3'
+        scriptLoadingMode: '1'
+
+tl_cookie:
+    cookie_below:
+        pid: '@group_analytics'
+        sorting: 1024
+        tstamp: 1765000000
+        title: Script below
+        type: script
+        token: e2e_below
+        globalConfig: '@config_below'
+        scriptConfirmed: "(window.cookiebarPositions ??= []).push('cookie-below');"
+        scriptPosition: '1'
+        published: 1
+    cookie_above:
+        pid: '@group_analytics'
+        sorting: 1152
+        tstamp: 1765000000
+        title: Script above
+        type: script
+        token: e2e_above
+        globalConfig: '@config_above'
+        scriptConfirmed: "(window.cookiebarPositions ??= []).push('cookie-above');"
+        scriptPosition: '2'
+        published: 1
+    cookie_head:
+        pid: '@group_analytics'
+        sorting: 1280
+        tstamp: 1765000000
+        title: Script head
+        type: script
+        token: e2e_head
+        globalConfig: '@config_head'
+        scriptConfirmed: "(window.cookiebarPositions ??= []).push('cookie-head');"
+        scriptPosition: '3'
+        published: 1

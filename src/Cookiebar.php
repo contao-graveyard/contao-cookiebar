@@ -56,16 +56,18 @@ class Cookiebar
     /**
      * Config cache
      */
-    static private CookiebarModel|null $configCache = null;
+    static private array $configCache = [];
 
     /**
      * Create and return config object
      */
     public static function getConfig(int $configId, int $pageId, PageModel|null $objMeta = null): CookiebarModel|null
     {
-        if (null !== static::$configCache)
+        $cacheKey = $configId . ':' . $pageId;
+
+        if (isset(static::$configCache[$cacheKey]))
         {
-            return static::$configCache;
+            return static::$configCache[$cacheKey];
         }
 
         if (null === $objCookiebar = CookiebarModel::findById($configId))
@@ -173,9 +175,14 @@ class Cookiebar
         }
 
         // Cache config
-        static::$configCache = $objConfig;
+        static::$configCache[$cacheKey] = $objConfig;
 
         return $objConfig;
+    }
+
+    public static function resetConfigCache(): void
+    {
+        static::$configCache = [];
     }
 
     /**
