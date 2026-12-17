@@ -101,15 +101,18 @@ readonly class CookiebarController
 
                 // The `delete` route is now called via POST, so the query string must be split.
                 $queryString = urldecode($request->getContent());
-                parse_str($queryString, $request);
+                parse_str($queryString, $parameters);
 
-                if ($error = $this->errorMissingParameter($request, ['tokens']))
+                if ($error = $this->errorMissingParameter($parameters, ['tokens']))
                 {
                     return $error;
                 }
 
-                Cookiebar::deleteCookieByToken($request['tokens']);
-                break;
+                $response = new JsonResponse(['type' => $module, 'status' => 'OK']);
+
+                Cookiebar::deleteCookieByToken($parameters['tokens'], $request->getHost(), $response);
+
+                return $response;
 
             // Add new log entry
             case 'log':

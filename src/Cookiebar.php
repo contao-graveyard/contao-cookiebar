@@ -35,6 +35,7 @@ use Oveleon\ContaoCookiebar\Model\CookieModel;
 use Oveleon\ContaoCookiebar\Model\GlobalConfigModel;
 use Oveleon\ContaoCookiebar\Utils\TwigRenderTrait;
 use Symfony\Component\HttpFoundation\IpUtils;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * ToDo: Rewrite this as a service in the future...
@@ -389,7 +390,7 @@ class Cookiebar
     /**
      * Delete cookie by their tokens
      */
-    public static function deleteCookieByToken(array|string $varToken): void
+    public static function deleteCookieByToken(array|string $varToken, string|null $host = null, Response|null $response = null): void
     {
         $varToken = static::parseToken($varToken);
 
@@ -400,17 +401,34 @@ class Cookiebar
 
         $varToken = array_intersect(array_map('trim', array_filter($varToken, 'is_string')), static::getDeletableTokens());
 
-        $arrDomains = static::getDomainCollection($_SERVER['HTTP_HOST']);
+        if (null === $response)
+        {
+            trigger_deprecation('oveleon/contao-cookiebar', '2.4', 'Calling %s() without a response is deprecated, pass the host and the response.', __METHOD__);
+        }
+
+        $arrDomains = static::getDomainCollection($host ?? (string) parse_url('//' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
 
         foreach ($varToken as $token)
         {
-            setcookie(trim((string) $token), "", ['expires' => time() - 3600, 'path' => '/']);
+            static::clearCookie((string) $token, null, $response);
 
             foreach ($arrDomains as $domain)
             {
-                setcookie(trim((string) $token), "", ['expires' => time() - 3600, 'path' => '/', 'domain' => $domain]);
+                static::clearCookie((string) $token, $domain, $response);
             }
         }
+    }
+
+    private static function clearCookie(string $token, string|null $domain, Response|null $response): void
+    {
+        if (null !== $response)
+        {
+            $response->headers->clearCookie($token, '/', $domain);
+
+            return;
+        }
+
+        setcookie($token, '', ['expires' => time() - 3600, 'path' => '/', 'domain' => $domain ?? '']);
     }
 
     /**
@@ -507,14 +525,14 @@ class Cookiebar
     {
         $arrCollection = [$domain, '.' . $domain];
 
-        preg_match("/[^\.\/]+\.[^\.\/]+$/", $domain, $matches);
-        $strDomain = $matches[0];
+        if (preg_match("/[^\.\/]+\.[^\.\/]+$/", $domain, $matches))
+        {
+            // Add domain without subdomains
+            $arrCollection[] = $matches[0];
 
-        // Add domain without subdomains
-        $arrCollection[] = $strDomain;
-
-        // Add domain without subdomains and starting dot
-        $arrCollection[] = '.' . $strDomain;
+            // Add domain without subdomains and starting dot
+            $arrCollection[] = '.' . $matches[0];
+        }
 
         return array_unique($arrCollection);
     }

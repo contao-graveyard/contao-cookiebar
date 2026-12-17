@@ -285,6 +285,14 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $this->assertSame(['e2e_tracking'], array_values(array_unique($deleted)));
 
+        foreach ($response->getHeaders()['set-cookie'] as $cookie)
+        {
+            if (preg_match('/;\s*domain=([^;]+)/i', $cookie, $domain))
+            {
+                $this->assertDoesNotMatchRegularExpression('/:\d+$/', $domain[1], 'A cookie domain must not contain a port: '.$cookie);
+            }
+        }
+
         $nested = self::managedEdition()->send(
             HttpRequest::create('POST', '/cookiebar/delete')
                 ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
