@@ -1,0 +1,59 @@
+name: CI
+
+on:
+    pull_request: ~
+    push:
+        branches:
+            - main
+
+permissions:
+    contents: read
+
+jobs:
+    e2e:
+        name: E2E tests
+        runs-on: ubuntu-latest
+        env:
+            PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.contao-e2e/cache/playwright
+        steps:
+            - name: Set up PHP
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+              with:
+                  php-version: '8.4'
+                  extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, opcache, pcre, pdo_mysql, zlib
+                  ini-values: opcache.enable_cli=1
+                  coverage: none
+
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  show-progress: false
+                  persist-credentials: false
+
+            - name: Install the dependencies
+              uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+
+            - name: Prepare Playwright Node dependencies
+              run: vendor/bin/playwright-install
+
+            - name: Calculate E2E cache metadata
+              run: vendor/bin/contao-e2e cache:metadata
+
+            - name: Restore Playwright browsers
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: .contao-e2e/cache/playwright
+                  key: playwright-${{ hashFiles('.contao-e2e/cache-keys/playwright') }}
+
+            - name: Restore E2E setup cache
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: .contao-e2e/cache/e2e
+                  key: contao-e2e-${{ hashFiles('.contao-e2e/cache-keys/e2e') }}-${{ github.sha }}
+                  restore-keys: contao-e2e-${{ hashFiles('.contao-e2e/cache-keys/e2e') }}-
+
+            - name: Install and verify Playwright browsers
+              run: vendor/bin/playwright-install firefox
+
+            - name: Run the E2E tests
+              run: vendor/bin/phpunit --configuration=phpunit.xml.dist
