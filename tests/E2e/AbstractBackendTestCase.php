@@ -50,6 +50,27 @@ abstract class AbstractBackendTestCase extends AbstractCookiebarTestCase
         $this->assertDoesNotMatchRegularExpression('/(^|;)"?=HYPERLINK/m', $csv);
     }
 
+    public function testMigratesTemplatesBeforeTheSchemaUpdate(): void
+    {
+        $database = self::managedEdition()->database();
+        $connection = $database->connection();
+        $configId = $database->fixtures()->value('cookiebar_default');
+
+        $connection->executeStatement('ALTER TABLE tl_page DROP COLUMN overwriteCookiebarMeta, DROP COLUMN cookiebarTemplate');
+        $connection->update('tl_cookiebar', ['template' => 'cookiebar_simple'], ['id' => $configId]);
+
+        try
+        {
+            self::managedEdition()->runConsole(['contao:migrate', '--no-backup']);
+        }
+        finally
+        {
+            self::managedEdition()->runConsole(['contao:migrate', '--schema-only', '--no-backup']);
+        }
+
+        $this->assertSame('cookiebar/default/simple', $connection->fetchOne('SELECT template FROM tl_cookiebar WHERE id = ?', [$configId]));
+    }
+
     public function testManagesTheCookiebarInTheBackend(): void
     {
         $backend = self::managedEdition()->createBackendBrowser();
