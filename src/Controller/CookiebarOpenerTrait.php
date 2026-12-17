@@ -26,7 +26,7 @@ trait CookiebarOpenerTrait
 {
     protected function getResponse(FragmentTemplate $template, ContentModel|ModuleModel $model, Request $request): Response
     {
-        $title = StringUtil::specialchars($model->titleText);
+        $title = StringUtil::decodeEntities($model->titleText);
 
         $attributes = (new HtmlAttributes())
             ->addClass(['ccb-trigger', $model->prefillCookies ? 'ccb-prefill' : ''])
@@ -35,7 +35,7 @@ trait CookiebarOpenerTrait
             ->set('title', $title, !empty($title))
         ;
 
-        $template->set('attributes', $attributes);
+        $template->set('link_attributes', $attributes);
 
         return $template->getResponse();
     }

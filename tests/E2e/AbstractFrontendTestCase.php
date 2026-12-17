@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oveleon\ContaoCookiebar\Tests\E2e;
 
 use Contao\E2eTesting\Http\HttpRequest;
+use Contao\InstallationRecipe\Fixture\FixtureSet;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
@@ -31,6 +32,43 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $content = $this->requestPage('/')->getContent();
 
         $this->assertMatchesRegularExpression('#<p id="trigger"><a[^>]+class="ccb-trigger[^>]*>&lt;img src=x onerror=alert\(1\)&gt;</a></p>#', $content);
+    }
+
+    public function testRendersTheOpenerAttributesOnTheLink(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/cookiebar-opener.yaml',
+        ]));
+
+        $linkTitle = 'Cookie "settings" & more';
+        $titleText = 'Open the "cookie" settings & more';
+
+        if (str_starts_with(static::contaoConstraint(), '5.'))
+        {
+            $linkTitle = htmlspecialchars($linkTitle);
+            $titleText = htmlspecialchars($titleText);
+        }
+
+        self::managedEdition()->database()->connection()->update(
+            'tl_content',
+            ['linkTitle' => $linkTitle, 'titleText' => $titleText],
+            ['id' => self::managedEdition()->database()->fixtures()->value('content_opener')],
+        );
+
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertSame(1, preg_match('#<div\b([^>]*class="content-cookiebar-opener[^>]*)>\s*<a\b([^>]*)>([^<]*)</a>\s*</div>#', $content, $matches), 'The opener element must be rendered.');
+
+        [, $wrapper, $link, $text] = $matches;
+
+        $this->assertStringNotContainsString('ccb-trigger', $wrapper, 'The wrapper must not be a trigger.');
+        $this->assertStringNotContainsString('href=', $wrapper, 'The wrapper must not carry the link attributes.');
+        $this->assertStringNotContainsString('content-cookiebar-opener', $link, 'The link must not carry the wrapper attributes.');
+        $this->assertMatchesRegularExpression('#class="ccb-trigger( |")#', $link);
+        $this->assertStringContainsString('title="Open the &quot;cookie&quot; settings &amp; more"', $link);
+        $this->assertSame('Cookie &quot;settings&quot; &amp; more', $text);
     }
 
     public function testLinksTheInfoPages(): void
