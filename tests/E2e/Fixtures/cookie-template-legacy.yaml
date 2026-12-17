@@ -1,0 +1,10 @@
+tl_cookie:
+    cookie_template_legacy:
+        pid: '@group_analytics'
+        sorting: 640
+        tstamp: 1765000000
+        title: E2E legacy template
+        type: template
+        scriptTemplate: analytics_e2e_legacy
+        scriptPosition: '1'
+        published: 1

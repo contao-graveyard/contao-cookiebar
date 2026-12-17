@@ -84,6 +84,8 @@ class Cookiebar
         $objConfig = $objCookiebar->current();
         $arrGroups = [];
 
+        static::$configCache[$cacheKey] = $objConfig;
+
         // Overwrite metadata
         if (null !== $objMeta)
         {
@@ -174,9 +176,6 @@ class Cookiebar
         {
             $objConfig->configs = Config::get(self::GLOBAL_CONFIG_KEY);
         }
-
-        // Cache config
-        static::$configCache[$cacheKey] = $objConfig;
 
         return $objConfig;
     }

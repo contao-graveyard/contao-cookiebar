@@ -191,6 +191,46 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         }
     }
 
+    public function testRendersScriptTemplates(): void
+    {
+        $fixtures = [
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/cookie-template.yaml',
+        ];
+
+        $legacy = str_starts_with(static::contaoConstraint(), '5.');
+
+        if ($legacy)
+        {
+            $fixtures[] = __DIR__.'/Fixtures/cookie-template-legacy.yaml';
+        }
+
+        self::managedEdition()->resetDatabase(new FixtureSet($fixtures));
+
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertStringContainsString('window.cookiebarTemplate = ', $content, 'The script of the Twig template must be part of the cookiebar configuration.');
+
+        if ($legacy)
+        {
+            $this->assertStringContainsString('window.cookiebarLegacyTemplate = ', $content, 'The script of the legacy template must be part of the cookiebar configuration.');
+        }
+    }
+
+    public function testRendersScriptTemplatesWhenAListenerRequestsTheConfig(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/cookie-template-reentrant.yaml',
+        ]));
+
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertStringContainsString('window.cookiebarReentrantListener = ', $content, 'The parseFrontendTemplate listener must have run on the script template.');
+    }
+
     public function testSignsBlockUrls(): void
     {
         $content = $this->requestPage('/')->getContent();

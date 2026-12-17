@@ -1,0 +1,3 @@
+<?php if (!$this->hasAuthenticatedBackendUser()): ?>
+<script>window.cookiebarLegacyTemplate = 'confirmed';</script>
+<?php endif; ?>
