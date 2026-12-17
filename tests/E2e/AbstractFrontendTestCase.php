@@ -168,6 +168,29 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertMatchesRegularExpression('#<a[^>]+href="[^"]*/privacy(\.html)?"#', $content);
     }
 
+    public function testTranslatesTheAcceptLabelInThePageLanguage(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/page-german.yaml',
+        ]));
+
+        foreach ([[null, 'Accept and show'], ['de.local', 'Akzeptieren und anzeigen']] as [$host, $label])
+        {
+            $content = $this->requestPage('/', $host)->getContent();
+
+            $this->assertStringContainsString($label, $content, 'The cookiebar configuration must carry the label in the page language.');
+            $this->assertSame(1, preg_match('#<iframe[^>]+src="(/cookiebar/block/[a-z]{2}/\d+\?[^"]+)"#', $content, $matches), 'The iframe must point to the block page.');
+
+            $url = html_entity_decode($matches[1], \ENT_QUOTES | \ENT_HTML5);
+            $block = $this->requestWithReferer($url, self::managedEdition()->uri('/'));
+
+            $this->assertSame(200, $block->getStatusCode(), $block->getContent(false));
+            $this->assertMatchesRegularExpression('#<button[^>]*>'.preg_quote($label, '#').'</button>#', $block->getContent(), 'The block page must show the label in its language.');
+        }
+    }
+
     public function testSignsBlockUrls(): void
     {
         $content = $this->requestPage('/')->getContent();

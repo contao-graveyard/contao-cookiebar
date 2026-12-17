@@ -182,7 +182,7 @@ class KernelRequestListener
             'configs' => Cookiebar::validateGlobalConfigs($this->cookiebarModel),
             'disableTracking' => $this->tokenChecker->hasBackendUser() && $this->cookiebarModel->disableTrackingWhileLoggedIn ? 1 : 0,
             'texts' => [
-                'acceptAndDisplay' => $this->translator->trans('tl_cookiebar.acceptAndDisplayLabel', [], 'contao_default'),
+                'acceptAndDisplay' => $this->translator->trans('tl_cookiebar.acceptAndDisplayLabel', [], 'contao_tl_cookiebar'),
             ],
         ];
     }

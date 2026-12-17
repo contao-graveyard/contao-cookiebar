@@ -18,7 +18,6 @@ use Contao\CoreBundle\Exception\PageNotFoundException;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\FrontendTemplate;
 use Contao\StringUtil;
-use Contao\System;
 use Contao\Validator;
 use Oveleon\ContaoCookiebar\Cookiebar;
 use Oveleon\ContaoCookiebar\Model\CookieModel;
@@ -48,8 +47,6 @@ readonly class CookiebarController
     #[Route('/block/{locale}/{id}', name: 'cookiebar_block')]
     public function block(Request $request, string $locale, int $id): Response
     {
-        System::loadLanguageFile('tl_cookiebar', $locale);
-
         $this->framework->initialize();
 
         $objCookie = CookieModel::findById($id);

@@ -18,7 +18,7 @@
             <div class="cc-icon {{ cookie.iframeType }}"></div>
             <div class="cc-title">{{ cookie.title }}</div>
             <div class="cc-description">{{ cookie.blockDescription|default|sanitize_html('contao')|csp_inline_styles|encode_email|insert_tag_raw }}</div>
-            <button class="cc-btn cc-focus" onclick="parent.cookiebar.unblock(window.frames.frameElement, {{ cookie.id }}, '{{ redirectUrl|e('js') }}')">{{ 'tl_cookiebar.acceptAndDisplayLabel'|trans({}, 'contao_default', locale) }}</button>
+            <button class="cc-btn cc-focus" onclick="parent.cookiebar.unblock(window.frames.frameElement, {{ cookie.id }}, '{{ redirectUrl|e('js') }}')">{{ 'tl_cookiebar.acceptAndDisplayLabel'|trans({}, 'contao_tl_cookiebar', locale) }}</button>
         {% endblock %}
     </div>
 {% endblock %}
