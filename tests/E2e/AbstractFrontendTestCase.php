@@ -470,6 +470,31 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertTrue($page->evaluate("() => document.querySelector('.contao-cookiebar').classList.contains('cc-saved')"), 'The cookiebar must be marked as saved.');
     }
 
+    public function testFocusesTheCookiebarAndTrapsTheFocus(): void
+    {
+        $browser = self::managedEdition()->createBrowser();
+        $page = $browser->page();
+
+        $browser->visit('/');
+        $page->waitForSelector('.contao-cookiebar.cc-active');
+
+        $this->assertTrue($page->evaluate('() => document.activeElement === cookiebar.firstFocus'), 'The first element must be focused when the cookiebar opens.');
+        $this->assertTrue($page->evaluate("() => cookiebar.firstFocus.classList.contains('cc-hide-focus')"), 'The initial focus must not be visualized.');
+
+        $page->keyboard()->press('Shift+Tab');
+
+        $this->assertTrue($page->evaluate('() => document.activeElement === cookiebar.lastFocus'), 'Shift+Tab on the first element must focus the last one.');
+        $this->assertFalse($page->evaluate("() => cookiebar.firstFocus.classList.contains('cc-hide-focus')"), 'The focus must be visualized after the first Tab.');
+
+        $page->keyboard()->press('Tab');
+
+        $this->assertTrue($page->evaluate('() => document.activeElement === cookiebar.firstFocus'), 'Tab on the last element must focus the first one.');
+
+        $page->keyboard()->press('Tab');
+
+        $this->assertTrue($page->evaluate("() => document.querySelector('.contao-cookiebar').contains(document.activeElement) && document.activeElement !== cookiebar.firstFocus"), 'Tab must move on inside the cookiebar.');
+    }
+
     protected function requestPage(string $path, string|null $host = null): ResponseInterface
     {
         $request = HttpRequest::get($path);
