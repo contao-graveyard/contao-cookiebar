@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Oveleon\ContaoCookiebar\Tests\E2e;
+
+use Contao\E2eTesting\Browser\BackendBrowser;
+
+abstract class AbstractBackendTestCase extends AbstractCookiebarTestCase
+{
+    public function testManagesTheCookiebarInTheBackend(): void
+    {
+        $backend = self::managedEdition()->createBackendBrowser();
+        $backend->loginOrReuseSessionAs('k.jones', 'backend');
+
+        $page = $backend->page();
+        $connection = self::managedEdition()->database()->connection();
+
+        $backend->clickLink('Cookiebar');
+
+        $this->assertStringContainsString('Default', $page->locator('#main')->innerText());
+
+        $backend->submitNew();
+        $backend->submitForm('Save and close', ['title' => 'Second']);
+
+        $configId = (int) $connection->fetchOne("SELECT id FROM tl_cookiebar WHERE title = 'Second'");
+        $essentialGroupId = (int) $connection->fetchOne("SELECT id FROM tl_cookie_group WHERE pid = ? AND identifier = 'lock'", [$configId]);
+
+        $this->assertGreaterThan(0, $configId, 'The configuration must be saved.');
+        $this->assertGreaterThan(0, $essentialGroupId, 'The essential group must be created with the configuration.');
+        $this->assertSame(3, (int) $connection->fetchOne("SELECT COUNT(*) FROM tl_cookie WHERE pid = ? AND identifier = 'lock'", [$essentialGroupId]), 'The essential cookies must be created with the configuration.');
+
+        $backend->waitForNavigation(static fn () => $page->locator('a.children[href*="id='.$configId.'"]:visible')->first()->click());
+
+        $this->assertSame(0, $page->locator('a[href*="act=delete"]')->count(), 'The essential group must not be deletable.');
+
+        $backend->submitNew();
+        $backend->waitForNavigation(static fn () => $page->locator('button:has(img[src*="pasteafter"]):visible')->first()->click());
+        $backend->submitForm('Save and close', ['title' => 'Marketing']);
+
+        $groupId = (int) $connection->fetchOne("SELECT id FROM tl_cookie_group WHERE pid = ? AND title = 'Marketing'", [$configId]);
+
+        $this->assertGreaterThan(0, $groupId, 'The group must be saved.');
+
+        $backend->waitForNavigation(static fn () => $page->locator('a.children[href*="id='.$groupId.'"]:visible')->first()->click());
+        $backend->submitNew();
+        $backend->waitForNavigation(static fn () => $page->locator('button:has(img[src*="pasteafter"]):visible')->first()->click());
+
+
+        $this->assertRendersEveryType($backend);
+
+        $this->selectType($backend, 'matomo');
+        $backend->submitForm('Save and close', [
+            'title' => 'Matomo',
+            'token' => '_pk_id, _pk_ses',
+            'vendorId' => '7',
+            'vendorUrl' => 'https://matomo.example.com/',
+        ]);
+
+        $cookie = $connection->fetchAssociative("SELECT * FROM tl_cookie WHERE pid = ? AND title = 'Matomo'", [$groupId]);
+
+        $this->assertIsArray($cookie, 'The cookie must be saved.');
+        $this->assertSame('matomo', $cookie['type']);
+        $this->assertSame('_pk_id,_pk_ses', $cookie['token'], 'The token must be saved without spaces.');
+        $this->assertSame('7', $cookie['vendorId']);
+        $this->assertStringContainsString('Matomo', $page->locator('#main')->innerText());
+
+        $backend->visit('/contao?do=cookiebar&table=tl_cookie_config');
+        $backend->submitNew();
+        $page->locator('[name="title"]')->fill('Global');
+
+        $this->assertRendersEveryType($backend);
+        $this->selectType($backend, 'googleConsentMode');
+
+        $backend->submitForm('Save and close');
+
+        $this->assertSame(1, (int) $connection->fetchOne("SELECT COUNT(*) FROM tl_cookie_config WHERE title = 'Global' AND type = 'googleConsentMode'"), 'The global configuration must be saved.');
+        $this->assertStringContainsString('Global', $page->locator('#main')->innerText());
+    }
+
+    private function assertRendersEveryType(BackendBrowser $backend): void
+    {
+        $page = $backend->page();
+        $types = $page->locator('select[name="type"] option')->evaluateAll('(options) => options.map((option) => option.value)');
+
+        $this->assertGreaterThan(1, \count($types));
+
+        foreach ($types as $type) {
+            $this->selectType($backend, $type);
+
+            $this->assertSame(0, $page->locator('.tl_error:visible')->count(), \sprintf('The "%s" palette must render without errors.', $type));
+        }
+    }
+
+    private function selectType(BackendBrowser $backend, string $type): void
+    {
+        $page = $backend->page();
+        $select = $page->locator('select[name="type"]');
+
+        if ($type === $select->inputValue()) {
+            return;
+        }
+
+        $select->evaluate('(select) => select.dataset.stale = 1');
+        $select->selectOption($type);
+        $page->waitForFunction('(type) => document.querySelector(\'select[name="type"]:not([data-stale])\')?.value === type', $type);
+    }
+}

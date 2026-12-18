@@ -1,0 +1,6 @@
+contao_cookiebar:
+    consent_log: true
+
+security:
+    password_hashers:
+        Contao\User: plaintext
