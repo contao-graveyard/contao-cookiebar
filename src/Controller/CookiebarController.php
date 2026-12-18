@@ -18,7 +18,6 @@ use Contao\CoreBundle\Exception\PageNotFoundException;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\FrontendTemplate;
 use Contao\StringUtil;
-use Contao\System;
 use Contao\Validator;
 use Oveleon\ContaoCookiebar\Cookiebar;
 use Oveleon\ContaoCookiebar\Model\CookieModel;
@@ -48,8 +47,6 @@ readonly class CookiebarController
     #[Route('/block/{locale}/{id}', name: 'cookiebar_block')]
     public function block(Request $request, string $locale, int $id): Response
     {
-        System::loadLanguageFile('tl_cookiebar', $locale);
-
         $this->framework->initialize();
 
         $objCookie = CookieModel::findById($id);
@@ -104,15 +101,18 @@ readonly class CookiebarController
 
                 // The `delete` route is now called via POST, so the query string must be split.
                 $queryString = urldecode($request->getContent());
-                parse_str($queryString, $request);
+                parse_str($queryString, $parameters);
 
-                if ($error = $this->errorMissingParameter($request, ['tokens']))
+                if ($error = $this->errorMissingParameter($parameters, ['tokens']))
                 {
                     return $error;
                 }
 
-                Cookiebar::deleteCookieByToken($request['tokens']);
-                break;
+                $response = new JsonResponse(['type' => $module, 'status' => 'OK']);
+
+                Cookiebar::deleteCookieByToken($parameters['tokens'], $request->getHost(), $response);
+
+                return $response;
 
             // Add new log entry
             case 'log':

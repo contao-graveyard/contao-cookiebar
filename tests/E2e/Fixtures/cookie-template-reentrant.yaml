@@ -1,0 +1,10 @@
+tl_cookie:
+    cookie_template_reentrant:
+        pid: '@group_analytics'
+        sorting: 768
+        tstamp: 1765000000
+        title: E2E reentrant template
+        type: template
+        scriptTemplate: analytics_e2e_reentrant
+        scriptPosition: '1'
+        published: 1

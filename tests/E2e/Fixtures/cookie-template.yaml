@@ -1,0 +1,10 @@
+tl_cookie:
+    cookie_template:
+        pid: '@group_analytics'
+        sorting: 512
+        tstamp: 1765000000
+        title: E2E template
+        type: template
+        scriptTemplate: analytics_e2e
+        scriptPosition: '1'
+        published: 1

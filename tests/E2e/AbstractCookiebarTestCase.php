@@ -7,6 +7,7 @@ namespace Oveleon\ContaoCookiebar\Tests\E2e;
 use Contao\E2eTesting\ManagedEdition\AbstractManagedEditionTestCase;
 use Contao\E2eTesting\ManagedEdition\ManagedEditionConfig;
 use Contao\InstallationRecipe\Composer\ComposerConfig;
+use Contao\InstallationRecipe\File\FileMapping;
 use Contao\InstallationRecipe\Recipe\InstallationRecipe;
 
 abstract class AbstractCookiebarTestCase extends AbstractManagedEditionTestCase
@@ -24,6 +25,7 @@ abstract class AbstractCookiebarTestCase extends AbstractManagedEditionTestCase
         $composer = ComposerConfig::managedEdition(static::contaoConstraint())
             ->withOverrides([
                 'require' => [self::PACKAGE_NAME => self::PACKAGE_VERSION],
+                'autoload' => ['psr-4' => ['App\\' => 'src/']],
                 'repositories' => [[
                     'type' => 'path',
                     'url' => $bundleRoot,
@@ -36,6 +38,10 @@ abstract class AbstractCookiebarTestCase extends AbstractManagedEditionTestCase
             ->withConfigFile(__DIR__.'/Fixtures/config.yaml')
             ->withFixtureFile(__DIR__.'/Fixtures/base.yaml')
             ->withFixtureFile(__DIR__.'/Fixtures/cookiebar-below-content.yaml')
+            ->withFileMapping(new FileMapping(__DIR__.'/Fixtures/templates/analytics_e2e.html.twig', 'templates/analytics_e2e.html.twig'))
+            ->withFileMapping(new FileMapping(__DIR__.'/Fixtures/templates/analytics_e2e_legacy.html5', 'templates/analytics_e2e_legacy.html5'))
+            ->withFileMapping(new FileMapping(__DIR__.'/Fixtures/templates/analytics_e2e_reentrant.html.twig', 'templates/analytics_e2e_reentrant.html.twig'))
+            ->withFileMapping(new FileMapping(__DIR__.'/Fixtures/src/EventListener/ReentrantTemplateListener.php', 'src/EventListener/ReentrantTemplateListener.php'))
         ;
 
         return ManagedEditionConfig::create($recipe, $bundleRoot);

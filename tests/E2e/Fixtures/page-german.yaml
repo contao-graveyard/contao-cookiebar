@@ -1,0 +1,44 @@
+tl_page:
+    page_german_root:
+        pid: 0
+        sorting: 640
+        tstamp: 1765000000
+        title: Deutsch
+        alias: deutsch
+        type: root
+        useSSL: 0
+        language: de
+        dns: de.local
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_modern'
+        activateCookiebar: 1
+        cookiebarConfig: '@cookiebar_default'
+        published: 1
+    page_german_home:
+        pid: '@page_german_root'
+        sorting: 128
+        tstamp: 1765000000
+        title: Startseite
+        alias: index
+        type: regular
+        published: 1
+
+tl_article:
+    article_german_home:
+        pid: '@page_german_home'
+        sorting: 128
+        tstamp: 1765000000
+        title: Startseite
+        alias: startseite
+        inColumn: main
+        published: 1
+
+tl_content:
+    content_german_youtube:
+        pid: '@article_german_home'
+        ptable: tl_article
+        sorting: 128
+        tstamp: 1765000000
+        type: youtube
+        youtube: dQw4w9WgXcQ

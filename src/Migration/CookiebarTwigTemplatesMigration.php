@@ -36,16 +36,22 @@ class CookiebarTwigTemplatesMigration extends AbstractMigration
      */
     public function shouldRun(): bool
     {
-        $schemaManager =  $this->connection->createSchemaManager();
+        $total = 0;
 
-        if (!$schemaManager->tablesExist(['tl_cookiebar', 'tl_cookie', 'tl_page']))
+        if ($this->hasColumns('tl_cookiebar', 'template'))
         {
-            return false;
+            $total += $this->connection->fetchOne('SELECT COUNT(*) FROM tl_cookiebar WHERE template=? OR template=? OR template=?', ['cookiebar_default', 'cookiebar_default_deny', 'cookiebar_simple']);
         }
 
-        $total = $this->connection->fetchOne('SELECT COUNT(*) FROM tl_cookiebar WHERE template=? OR template=? OR template=?', ['cookiebar_default', 'cookiebar_default_deny', 'cookiebar_simple']);
-        $total += $this->connection->fetchOne('SELECT COUNT(*) FROM tl_page WHERE overwriteCookiebarMeta=? AND (cookiebarTemplate=? OR cookiebarTemplate=? OR cookiebarTemplate=?)', [1, 'cookiebar_default', 'cookiebar_default_deny', 'cookiebar_simple']);
-        $total += $this->connection->fetchOne('SELECT COUNT(*) FROM tl_cookie WHERE blockTemplate=?', ['ccb_element_blocker']);
+        if ($this->hasColumns('tl_page', 'overwriteCookiebarMeta', 'cookiebarTemplate'))
+        {
+            $total += $this->connection->fetchOne('SELECT COUNT(*) FROM tl_page WHERE overwriteCookiebarMeta=? AND (cookiebarTemplate=? OR cookiebarTemplate=? OR cookiebarTemplate=?)', [1, 'cookiebar_default', 'cookiebar_default_deny', 'cookiebar_simple']);
+        }
+
+        if ($this->hasColumns('tl_cookie', 'blockTemplate'))
+        {
+            $total += $this->connection->fetchOne('SELECT COUNT(*) FROM tl_cookie WHERE blockTemplate=?', ['ccb_element_blocker']);
+        }
 
         return $total > 0;
     }
@@ -55,9 +61,24 @@ class CookiebarTwigTemplatesMigration extends AbstractMigration
      */
     public function run(): MigrationResult
     {
-        $cookiebarTemplates = $this->connection->fetchAllAssociative('SELECT id, template FROM tl_cookiebar WHERE template=? OR template=? OR template=?', ['cookiebar_default', 'cookiebar_default_deny', 'cookiebar_simple']);
-        $pageTemplates = $this->connection->fetchAllAssociative('SELECT id, cookiebarTemplate FROM tl_page WHERE overwriteCookiebarMeta=? AND (cookiebarTemplate=? OR cookiebarTemplate=? OR cookiebarTemplate=?)', [1, 'cookiebar_default', 'cookiebar_default_deny', 'cookiebar_simple']);
-        $cookieTemplates = $this->connection->fetchAllAssociative('SELECT id, blockTemplate FROM tl_cookie WHERE blockTemplate=?', ['ccb_element_blocker']);
+        $cookiebarTemplates = [];
+        $pageTemplates = [];
+        $cookieTemplates = [];
+
+        if ($this->hasColumns('tl_cookiebar', 'template'))
+        {
+            $cookiebarTemplates = $this->connection->fetchAllAssociative('SELECT id, template FROM tl_cookiebar WHERE template=? OR template=? OR template=?', ['cookiebar_default', 'cookiebar_default_deny', 'cookiebar_simple']);
+        }
+
+        if ($this->hasColumns('tl_page', 'overwriteCookiebarMeta', 'cookiebarTemplate'))
+        {
+            $pageTemplates = $this->connection->fetchAllAssociative('SELECT id, cookiebarTemplate FROM tl_page WHERE overwriteCookiebarMeta=? AND (cookiebarTemplate=? OR cookiebarTemplate=? OR cookiebarTemplate=?)', [1, 'cookiebar_default', 'cookiebar_default_deny', 'cookiebar_simple']);
+        }
+
+        if ($this->hasColumns('tl_cookie', 'blockTemplate'))
+        {
+            $cookieTemplates = $this->connection->fetchAllAssociative('SELECT id, blockTemplate FROM tl_cookie WHERE blockTemplate=?', ['ccb_element_blocker']);
+        }
 
         foreach ($cookiebarTemplates as $cookiebar)
         {
@@ -97,5 +118,30 @@ class CookiebarTwigTemplatesMigration extends AbstractMigration
         }
 
         return $this->createResult(true);
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function hasColumns(string $table, string ...$columns): bool
+    {
+        $schemaManager = $this->connection->createSchemaManager();
+
+        if (!$schemaManager->tablesExist([$table]))
+        {
+            return false;
+        }
+
+        $tableColumns = $schemaManager->listTableColumns($table);
+
+        foreach ($columns as $column)
+        {
+            if (!isset($tableColumns[strtolower($column)]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -732,11 +732,9 @@ export class ContaoCookiebar {
 
         if (state) {
             document.addEventListener('keydown', this.focusTrap);
-            this.#dom.querySelector('.cc-inner').onanimationend = () => {
-                this.focused = false;
-                this.firstFocus?.classList.add('cc-hide-focus');
-                this.firstFocus?.focus({ preventScroll: true });
-            };
+            this.focused = false;
+            this.firstFocus?.classList.add('cc-hide-focus');
+            this.firstFocus?.focus({ preventScroll: true });
         } else {
             document.removeEventListener('keydown', this.focusTrap);
         }

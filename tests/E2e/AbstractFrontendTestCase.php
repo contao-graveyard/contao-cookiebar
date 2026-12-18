@@ -10,12 +10,102 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 
 abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 {
+    public function testRendersTheCookiebarInModernLayouts(): void
+    {
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertRenderedOnce($content);
+        $this->assertLessThan(strpos($content, '</head>'), $this->scriptPosition($content), 'The script must be in the head.');
+        $this->assertGreaterThan(strpos($content, 'id="trigger"'), strpos($content, 'class="contao-cookiebar'), 'The cookiebar must follow the content.');
+    }
+
     public function testRendersTheCookiebarInLegacyLayouts(): void
     {
         $content = $this->requestPage('/', 'legacy.local')->getContent();
 
         $this->assertRenderedOnce($content);
         $this->assertLessThan(strpos($content, '</head>'), $this->scriptPosition($content), 'The script must be in the head.');
+    }
+
+    public function testRendersTheCookiebarAboveTheContent(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-above-content.yaml',
+        ]));
+
+        foreach ([null, 'legacy.local'] as $host)
+        {
+            $content = $this->requestPage('/', $host)->getContent();
+
+            $this->assertRenderedOnce($content);
+            $this->assertGreaterThan(strpos($content, '</head>'), $this->scriptPosition($content), 'The script must be in the body.');
+            $this->assertMatchesRegularExpression('#<body[^>]*>\s*(<!--[^>]*-->\s*)?<[a-z]+[^>]+class="contao-cookiebar#', $content, 'The cookiebar must directly follow the body tag.');
+        }
+    }
+
+    public function testRendersEveryCookiebarPosition(): void
+    {
+        $database = self::managedEdition()->database();
+
+        foreach (['bodyBelowContent', 'bodyAboveContent'] as $position)
+        {
+            foreach (['head', 'body'] as $scriptPosition)
+            {
+                $database->connection()->update(
+                    'tl_cookiebar',
+                    ['position' => $position, 'scriptPosition' => $scriptPosition],
+                    ['id' => $database->fixtures()->value('cookiebar_default')],
+                );
+
+                foreach ([null, 'legacy.local'] as $host)
+                {
+                    $case = \sprintf(' (%s, script in %s, %s layout)', $position, $scriptPosition, null === $host ? 'modern' : 'legacy');
+                    $content = $this->requestPage('/', $host)->getContent();
+                    $cookiebar = strpos($content, 'class="contao-cookiebar');
+                    $script = $this->scriptPosition($content);
+                    $head = strpos($content, '</head>');
+
+                    $this->assertRenderedOnce($content);
+
+                    if ('head' === $scriptPosition)
+                    {
+                        $this->assertLessThan($head, $script, 'The script must be in the head'.$case);
+                    }
+                    else
+                    {
+                        $this->assertGreaterThan($head, $script, 'The script must be in the body'.$case);
+                    }
+
+                    if ('bodyAboveContent' === $position)
+                    {
+                        $this->assertMatchesRegularExpression('#<body[^>]*>\s*(<!--[^>]*-->\s*)?<[a-z]+[^>]+class="contao-cookiebar#', $content, 'The cookiebar must directly follow the body tag'.$case);
+                        $this->assertLessThan(strpos($content, '<main'), $cookiebar, 'The cookiebar must precede the content'.$case);
+                    }
+                    else
+                    {
+                        $this->assertGreaterThan(strpos($content, '</main>'), $cookiebar, 'The cookiebar must follow the content'.$case);
+                    }
+                }
+            }
+        }
+    }
+
+    public function testAddsTheCspNonceToTheScripts(): void
+    {
+        $response = $this->requestPage('/');
+        $csp = $response->getHeaders()['content-security-policy'][0] ?? '';
+
+        $this->assertMatchesRegularExpression("/'nonce-([^']+)'/", $csp);
+        preg_match("/'nonce-([^']+)'/", $csp, $matches);
+
+        $content = $response->getContent();
+
+        preg_match('#<script\b([^>]*src="[^"]*/bundles/contaocookiebar/cookiebar\.[^"]+\.js"[^>]*)>#', $content, $script);
+        preg_match('#<script\b([^>]*)>(?:(?!</script>).)*new ContaoCookiebar#s', $content, $init);
+
+        $this->assertStringContainsString('nonce="'.$matches[1].'"', $script[1] ?? '', 'The script tag must carry the nonce.');
+        $this->assertStringContainsString('nonce="'.$matches[1].'"', $init[1] ?? '', 'The initialization must carry the nonce.');
     }
 
     public function testSanitizesTheDescription(): void
@@ -76,6 +166,82 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $content = $this->requestPage('/', 'legacy.local')->getContent();
 
         $this->assertMatchesRegularExpression('#<a[^>]+href="[^"]*/privacy(\.html)?"#', $content);
+    }
+
+    public function testSkipsUnroutableInfoPages(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-unroutable-info-page.yaml',
+        ]));
+
+        $content = $this->requestPage('/', 'legacy.local')->getContent();
+
+        $this->assertMatchesRegularExpression('#<a[^>]+href="[^"]*/privacy(\.html)?"#', $content);
+        $this->assertStringNotContainsString('>Unroutable<', $content);
+    }
+
+    public function testTranslatesTheAcceptLabelInThePageLanguage(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/page-german.yaml',
+        ]));
+
+        foreach ([[null, 'Accept and show'], ['de.local', 'Akzeptieren und anzeigen']] as [$host, $label])
+        {
+            $content = $this->requestPage('/', $host)->getContent();
+
+            $this->assertStringContainsString($label, $content, 'The cookiebar configuration must carry the label in the page language.');
+            $this->assertSame(1, preg_match('#<iframe[^>]+src="(/cookiebar/block/[a-z]{2}/\d+\?[^"]+)"#', $content, $matches), 'The iframe must point to the block page.');
+
+            $url = html_entity_decode($matches[1], \ENT_QUOTES | \ENT_HTML5);
+            $block = $this->requestWithReferer($url, self::managedEdition()->uri('/'));
+
+            $this->assertSame(200, $block->getStatusCode(), $block->getContent(false));
+            $this->assertMatchesRegularExpression('#<button[^>]*>'.preg_quote($label, '#').'</button>#', $block->getContent(), 'The block page must show the label in its language.');
+        }
+    }
+
+    public function testRendersScriptTemplates(): void
+    {
+        $fixtures = [
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/cookie-template.yaml',
+        ];
+
+        $legacy = str_starts_with(static::contaoConstraint(), '5.');
+
+        if ($legacy)
+        {
+            $fixtures[] = __DIR__.'/Fixtures/cookie-template-legacy.yaml';
+        }
+
+        self::managedEdition()->resetDatabase(new FixtureSet($fixtures));
+
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertStringContainsString('window.cookiebarTemplate = ', $content, 'The script of the Twig template must be part of the cookiebar configuration.');
+
+        if ($legacy)
+        {
+            $this->assertStringContainsString('window.cookiebarLegacyTemplate = ', $content, 'The script of the legacy template must be part of the cookiebar configuration.');
+        }
+    }
+
+    public function testRendersScriptTemplatesWhenAListenerRequestsTheConfig(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/cookie-template-reentrant.yaml',
+        ]));
+
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertStringContainsString('window.cookiebarReentrantListener = ', $content, 'The parseFrontendTemplate listener must have run on the script template.');
     }
 
     public function testSignsBlockUrls(): void
@@ -172,6 +338,14 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $this->assertSame(['e2e_tracking'], array_values(array_unique($deleted)));
 
+        foreach ($response->getHeaders()['set-cookie'] as $cookie)
+        {
+            if (preg_match('/;\s*domain=([^;]+)/i', $cookie, $domain))
+            {
+                $this->assertDoesNotMatchRegularExpression('/:\d+$/', $domain[1], 'A cookie domain must not contain a port: '.$cookie);
+            }
+        }
+
         $nested = self::managedEdition()->send(
             HttpRequest::create('POST', '/cookiebar/delete')
                 ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
@@ -213,6 +387,112 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $foreignOrigin = self::managedEdition()->send($request->withHeader('Origin', 'https://evil.example'));
         $this->assertSame(403, $foreignOrigin->getStatusCode());
+    }
+
+    public function testInsertsTheScriptsAtTheirPosition(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/script-positions.yaml',
+        ]));
+
+        $browser = self::managedEdition()->createBrowser();
+        $page = $browser->page();
+
+        $browser->visit('/');
+        $page->waitForSelector('.contao-cookiebar.cc-active');
+        $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+
+        $positions = $page->evaluate(<<<'JS'
+            () => Object.fromEntries(['cookie', 'config'].flatMap(source => ['below', 'above', 'head'].map(position => {
+                const name = `${source}-${position}`;
+                const script = [...document.scripts].find(element => element.textContent.includes(`'${name}'`));
+                const content = document.querySelector('main');
+
+                if (!script) {
+                    return [name, 'missing'];
+                }
+
+                if (script.parentElement === document.head) {
+                    return [name, 'head'];
+                }
+
+                if (script.parentElement !== document.body) {
+                    return [name, 'nested'];
+                }
+
+                return [name, script.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING ? 'above' : 'below'];
+            })))
+            JS);
+
+        $this->assertSame(
+            [
+                'cookie-below' => 'below',
+                'cookie-above' => 'above',
+                'cookie-head' => 'head',
+                'config-below' => 'below',
+                'config-above' => 'above',
+                'config-head' => 'head',
+            ],
+            $positions,
+        );
+
+        $executed = $page->evaluate('() => window.cookiebarPositions ?? []');
+        sort($executed);
+
+        $this->assertSame(['config-above', 'config-below', 'config-head', 'cookie-above', 'cookie-below', 'cookie-head'], $executed, 'Every script must run.');
+    }
+
+    public function testAcceptingAllRunsTheScriptsAndLogsTheConsent(): void
+    {
+        $browser = self::managedEdition()->createBrowser();
+        $page = $browser->page();
+        $page->addInitScript("window.cspViolations = []; document.addEventListener('securitypolicyviolation', e => window.cspViolations.push(e.violatedDirective + ' ' + (e.blockedURI || 'inline')));");
+
+        $browser->visit('/');
+        $page->waitForSelector('.contao-cookiebar.cc-active');
+
+        $this->assertNull($page->evaluate('() => window.cookiebarE2e ?? null'));
+
+        $log = $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+
+        $this->assertSame(200, $log->status());
+        $this->assertSame('confirmed', $page->evaluate('() => window.cookiebarE2e ?? null'), 'The confirmed script must run.');
+        $this->assertSame([], $page->evaluate('() => window.cspViolations'), 'No script may violate the CSP.');
+
+        $fixtures = self::managedEdition()->database()->fixtures();
+        $storage = $page->evaluate('() => cookiebar.getStorage()');
+
+        $this->assertContains((int) $fixtures->value('cookie_script'), $storage['cookies']);
+        $this->assertSame(1, (int) self::managedEdition()->database()->connection()->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
+
+        $this->assertTrue($page->evaluate("() => document.querySelector('.contao-cookiebar').classList.contains('cc-saved')"), 'The cookiebar must be marked as saved.');
+    }
+
+    public function testFocusesTheCookiebarAndTrapsTheFocus(): void
+    {
+        $browser = self::managedEdition()->createBrowser();
+        $page = $browser->page();
+
+        $browser->visit('/');
+        $page->waitForSelector('.contao-cookiebar.cc-active');
+
+        $this->assertTrue($page->evaluate('() => document.activeElement === cookiebar.firstFocus'), 'The first element must be focused when the cookiebar opens.');
+        $this->assertTrue($page->evaluate("() => cookiebar.firstFocus.classList.contains('cc-hide-focus')"), 'The initial focus must not be visualized.');
+
+        $page->keyboard()->press('Shift+Tab');
+
+        $this->assertTrue($page->evaluate('() => document.activeElement === cookiebar.lastFocus'), 'Shift+Tab on the first element must focus the last one.');
+        $this->assertFalse($page->evaluate("() => cookiebar.firstFocus.classList.contains('cc-hide-focus')"), 'The focus must be visualized after the first Tab.');
+
+        $page->keyboard()->press('Tab');
+
+        $this->assertTrue($page->evaluate('() => document.activeElement === cookiebar.firstFocus'), 'Tab on the last element must focus the first one.');
+
+        $page->keyboard()->press('Tab');
+
+        $this->assertTrue($page->evaluate("() => document.querySelector('.contao-cookiebar').contains(document.activeElement) && document.activeElement !== cookiebar.firstFocus"), 'Tab must move on inside the cookiebar.');
     }
 
     protected function requestPage(string $path, string|null $host = null): ResponseInterface

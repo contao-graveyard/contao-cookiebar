@@ -16,7 +16,6 @@ namespace Oveleon\ContaoCookiebar\EventListener;
 
 use Contao\ContentModel;
 use Contao\ContentProxy;
-use Contao\CoreBundle\Csp\CspParser;
 use Contao\CoreBundle\Routing\ScopeMatcher;
 use Contao\CoreBundle\Security\Authentication\Token\TokenChecker;
 use Contao\Model;
@@ -24,31 +23,29 @@ use Contao\ModuleModel;
 use Contao\ModuleProxy;
 use Contao\PageModel;
 use Contao\StringUtil;
-use Contao\System;
 use Oveleon\ContaoCookiebar\Cookiebar;
 use Oveleon\ContaoCookiebar\Model\CookiebarModel;
-use Oveleon\ContaoCookiebar\Utils\ScriptUtils;
 use Symfony\Component\Asset\Packages;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Twig\Environment;
 
 class KernelRequestListener
 {
     private PageModel|null $objRootPage = null;
     private PageModel|null $objPage = null;
     private CookiebarModel|null $cookiebarModel = null;
-    private ScriptUtils|null $scriptUtils = null;
     private array|null $types = null;
     private array $cookies = [];
+    private bool $cookiebarAdded = false;
+    private string|null $bodyAboveContent = null;
 
     public function __construct(
         private readonly TranslatorInterface $translator,
         private readonly TokenChecker        $tokenChecker,
         private readonly ScopeMatcher        $scopeMatcher,
-        private readonly CspParser           $cspParser,
         private readonly Packages            $packages,
         private readonly int                 $lifetime,
         private readonly bool                $consentLog,
@@ -56,11 +53,17 @@ class KernelRequestListener
         private readonly bool                $considerDnt,
         private readonly bool                $disableFocusTrap,
         private readonly UriSigner           $uriSigner,
+        private readonly Environment         $twig,
     ){}
 
     public function onKernelRequest(RequestEvent $event): void
     {
         $request = $event->getRequest();
+
+        if ($event->isMainRequest())
+        {
+            $this->resetState();
+        }
 
         // Also handles CookieBar not being activated within rootPage
         if (
@@ -87,6 +90,19 @@ class KernelRequestListener
         }
     }
 
+    private function resetState(): void
+    {
+        $this->objRootPage = null;
+        $this->objPage = null;
+        $this->cookiebarModel = null;
+        $this->types = null;
+        $this->cookies = [];
+        $this->cookiebarAdded = false;
+        $this->bodyAboveContent = null;
+
+        Cookiebar::resetConfigCache();
+    }
+
     private function prepareCookieBar(): void
     {
         if (!$this->objRootPage instanceof PageModel || !$this->objPage instanceof PageModel)
@@ -104,61 +120,71 @@ class KernelRequestListener
 
         $this->types = Cookiebar::getIframeTypes();
         $this->cookies = Cookiebar::validateCookies($this->cookiebarModel);
-
-        $this->scriptUtils = new ScriptUtils();
-
-        // Always add cache busting
-        $javascript = $this->packages->getUrl('cookiebar.js', 'contao_cookiebar');
-
-        /*$javascript = 'bundles/contaocookiebar/scripts/cookiebar.min.js';
-        $mtime = (string) filemtime($this->getRealPath($javascript));
-        $javascript .= '?v=' . substr(md5($mtime), 0, 8);*/
-
-        match ($this->cookiebarModel->scriptPosition)
-        {
-            'body' => $this->scriptUtils->setScriptCookieBar($javascript),
-            default => $this->scriptUtils->setGlobalJavaScript($javascript),
-        };
-
-        $this->scriptUtils->setScriptConfigPattern("var cookiebar = new ContaoCookiebar({configId:%s,pageId:%s,hideOnInit:%s,blocking:%s,focusTrap:%s,version:%s,lifetime:%s,consentLog:%s,token:'%s',doNotTrack:%s,currentPageId:%s,excludedPageIds:%s,cookies:%s,configs:%s,disableTracking:%s,texts:{acceptAndDisplay:'%s'}});");
-        $this->scriptUtils->setScriptConfigValues([
-            $this->cookiebarModel->id,
-            $this->cookiebarModel->pageId,
-            $this->cookiebarModel->hideOnInit ? 1 : 0,
-            $this->cookiebarModel->blocking ? 1 : 0,
-            $this->disableFocusTrap ? 0 : 1,
-            $this->cookiebarModel->version,
-            $this->lifetime,
-            $this->consentLog ? 1 : 0,
-            $this->storageKey,
-            $this->considerDnt ? 1 : 0,
-            $this->objPage->id,
-            json_encode(StringUtil::deserialize($this->cookiebarModel->excludePages)),
-            json_encode(Cookiebar::validateCookies($this->cookiebarModel)),
-            json_encode(Cookiebar::validateGlobalConfigs($this->cookiebarModel)),
-            $this->tokenChecker->hasBackendUser() && !!$this->cookiebarModel->disableTrackingWhileLoggedIn ? 1 : 0,
-            $this->translator->trans('tl_cookiebar.acceptAndDisplayLabel', [], 'contao_default')
-        ]);
     }
 
-    private function getRealPath(string $strFile): string
+    public function onGeneratePage(): void
     {
-        $container = System::getContainer();
-        $strRootDir = $container->getParameter('kernel.project_dir');
+        $this->addCookiebar();
+    }
 
-        // Check the source file
-        if (!file_exists($strRootDir . '/' . $strFile))
-        {
-            $strWebDir = StringUtil::stripRootDir($container->getParameter('contao.web_dir'));
-            $webDirPath = $strRootDir . '/' . $strWebDir . '/' . $strFile;
+    public function onLayoutEvent(): void
+    {
+        $this->addCookiebar();
+    }
 
-            if (file_exists($webDirPath))
-            {
-                return $webDirPath;
-            }
+    private function addCookiebar(): void
+    {
+        if (
+            $this->cookiebarAdded ||
+            !$this->cookiebarModel instanceof CookiebarModel ||
+            !$this->objRootPage instanceof PageModel ||
+            !$this->objPage instanceof PageModel
+        ) {
+            return;
         }
 
-        return $strFile;
+        $this->cookiebarAdded = true;
+
+        $html = Cookiebar::parseCookiebarTemplate($this->cookiebarModel, $this->objRootPage->language);
+
+        $html .= $this->twig->render('@Contao/ccb/scripts.html.twig', [
+            'script_url' => $this->packages->getUrl('cookiebar.js', 'contao_cookiebar'),
+            'script_in_head' => 'body' !== $this->cookiebarModel->scriptPosition,
+            'config' => $this->getScriptConfig(),
+        ]);
+
+        if ('bodyAboveContent' === $this->cookiebarModel->position)
+        {
+            $this->bodyAboveContent = $html;
+
+            return;
+        }
+
+        $GLOBALS['TL_BODY'][] = $html;
+    }
+
+    private function getScriptConfig(): array
+    {
+        return [
+            'configId' => (int) $this->cookiebarModel->id,
+            'pageId' => (int) $this->cookiebarModel->pageId,
+            'hideOnInit' => $this->cookiebarModel->hideOnInit ? 1 : 0,
+            'blocking' => $this->cookiebarModel->blocking ? 1 : 0,
+            'focusTrap' => $this->disableFocusTrap ? 0 : 1,
+            'version' => (int) $this->cookiebarModel->version,
+            'lifetime' => $this->lifetime,
+            'consentLog' => $this->consentLog ? 1 : 0,
+            'token' => $this->storageKey,
+            'doNotTrack' => $this->considerDnt ? 1 : 0,
+            'currentPageId' => (int) $this->objPage->id,
+            'excludedPageIds' => StringUtil::deserialize($this->cookiebarModel->excludePages),
+            'cookies' => $this->cookies,
+            'configs' => Cookiebar::validateGlobalConfigs($this->cookiebarModel),
+            'disableTracking' => $this->tokenChecker->hasBackendUser() && $this->cookiebarModel->disableTrackingWhileLoggedIn ? 1 : 0,
+            'texts' => [
+                'acceptAndDisplay' => $this->translator->trans('tl_cookiebar.acceptAndDisplayLabel', [], 'contao_tl_cookiebar'),
+            ],
+        ];
     }
 
     public function onKernelResponse(ResponseEvent $event): void
@@ -180,39 +206,9 @@ class KernelRequestListener
         $response = $event->getResponse();
         $content = $response->getContent();
 
-        if (true === $this->isPageTemplate($event))
+        if (null !== $this->bodyAboveContent && true === $this->isPageTemplate($event))
         {
-            // Always check for CSP as it may have been set by other plugins than Contao
-            $nonce = $this->getScriptNonce($response);
-            $cookieBarScript = $this->generateCookieBarScript($nonce);
-
-            if ('bodyAboveContent' === $this->cookiebarModel->position)
-            {
-                preg_match('/<body([^>]*)>/', $content, $matches, PREG_OFFSET_CAPTURE);
-
-                if (is_array($matches) && count($matches) > 0)
-                {
-                    $posValue = ($matches[0][0] ?? null);
-                    $pos = ($matches[0][1] ?? null);
-
-                    if (is_int($pos) && is_string($posValue))
-                    {
-                        $pos += strlen($posValue);
-                        $content = substr($content, 0, $pos) . "\n" . $cookieBarScript . "\n" . substr($content, $pos);
-                    }
-                }
-            }
-            else
-            {
-                $pos = strripos($content, '</body>');
-
-                if (false !== $pos)
-                {
-                    $content = substr($content, 0, $pos) . "\n" . $cookieBarScript . "\n" . substr($content, $pos);
-                }
-            }
-
-            $content = $this->injectGlobalJs($content);
+            $content = preg_replace('/<body[^>]*>/', "$0\n" . addcslashes($this->bodyAboveContent, '\\$') . "\n", $content, 1);
             $response->setContent($content);
         }
 
@@ -264,7 +260,7 @@ class KernelRequestListener
 
         if (
             'html' !== $request->getRequestFormat() ||
-            !str_contains((string) $response->headers->get('Content-Type'), 'text/html') ||
+            ($response->headers->has('Content-Type') && !str_contains((string) $response->headers->get('Content-Type'), 'text/html')) ||
             false !== stripos((string) $response->headers->get('Content-Disposition'), 'attachment;')
         ) {
             return false;
@@ -276,91 +272,6 @@ class KernelRequestListener
         }
 
         return true;
-    }
-
-    private function getScriptNonce(Response $response): string|null
-    {
-        $cspHeader = $response->headers->get('Content-Security-Policy');
-
-        if (null === $cspHeader || '' === $cspHeader)
-        {
-            // Consider report-only mode as well
-            $cspHeader = $response->headers->get('Content-Security-Policy-Report-Only');
-
-            if (null === $cspHeader || '' === $cspHeader)
-            {
-                return null;
-            }
-        }
-
-        $directives = $this->cspParser->parseHeader($cspHeader);
-        $scriptDirective = $directives->getDirective('script-src');
-
-        if (is_string($scriptDirective) && str_contains($scriptDirective, 'nonce-'))
-        {
-            $noncePattern = explode(' ', $scriptDirective);
-
-            foreach ($noncePattern as $value)
-            {
-                if (str_contains($value, 'nonce-'))
-                {
-                    // Return without the prefix 'nonce'
-                    return substr(str_replace("'nonce-", "", $value), 0, -1);
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private function generateCookieBarScript(mixed $nonce): string
-    {
-        if (!$this->scriptUtils instanceof ScriptUtils)
-        {
-            return '';
-        }
-
-        $strHtml = ($this->scriptUtils->getOutputTemplate() ?? '');
-
-        if (null !== $this->scriptUtils->getScriptCookieBar())
-        {
-            $strHtml .= '<script' . ($nonce ? ' nonce="' . $nonce . '"' : '') . ' src="' . $this->scriptUtils->getScriptCookieBar() . '"></script>';
-        }
-
-        if (is_string($nonce))
-        {
-            $arrConfigValues = [' nonce="' . $nonce . '"', ...($this->scriptUtils->getScriptConfigValues() ?? [])];
-            $strHtml .= vsprintf('<script%s>' . ($this->scriptUtils->getScriptConfigPattern() ?? '') . '</script>', $arrConfigValues);
-        }
-        else
-        {
-            $strHtml .= vsprintf('<script>' . ($this->scriptUtils->getScriptConfigPattern() ?? '') . '</script>', ($this->scriptUtils->getScriptConfigValues() ?? []));
-        }
-
-        return $strHtml;
-    }
-
-    /**
-     * Same approach as Contao\CoreBundle\EventListener\PreviewToolbarListener
-     */
-    private function injectGlobalJs(string $content): string
-    {
-        if (
-            !$this->scriptUtils instanceof ScriptUtils ||
-            null === $this->scriptUtils->getGlobalJavaScript()
-        ) {
-            return $content;
-        }
-
-        $pos = strripos($content, '</head>');
-
-        if (false !== $pos)
-        {
-            $script = '<script src="' . $this->scriptUtils->getGlobalJavaScript() . '"></script>';
-            $content = substr($content, 0, $pos) . "\n" . $script . "\n" . substr($content, $pos);
-        }
-
-        return $content;
     }
 
     private function parseTemplates(Model $model, string $buffer): string
@@ -472,24 +383,5 @@ class KernelRequestListener
         }
 
         return $this->parseTemplates($model, $buffer);
-    }
-
-    /**
-     * Use the generatePage Hook the parse the cookieBarTemplate
-     * At this point the Contao globals e.g. global $objPage and the GLOBALS are set
-     *
-     * @return void
-     */
-    public function onGeneratePage(): void
-    {
-        if (
-            !$this->scriptUtils instanceof ScriptUtils ||
-            !$this->cookiebarModel instanceof CookiebarModel ||
-            !$this->objRootPage instanceof PageModel
-        ) {
-            return;
-        }
-
-        $this->scriptUtils->setOutputTemplate(Cookiebar::parseCookiebarTemplate($this->cookiebarModel, $this->objRootPage->language));
     }
 }

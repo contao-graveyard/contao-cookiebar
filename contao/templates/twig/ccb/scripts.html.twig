@@ -1,0 +1,14 @@
+{% set script_attributes = attrs()
+    .set('src', script_url)
+    .setIfExists('nonce', csp_nonce('script-src'))
+%}
+
+{% if script_in_head %}
+    {% add "contao_cookiebar_script" to head %}
+        <script{{ script_attributes }}></script>
+    {% endadd %}
+{% else %}
+    <script{{ script_attributes }}></script>
+{% endif %}
+
+<script{{ attrs().set('data-config', config|json_encode).setIfExists('nonce', csp_nonce('script-src')) }}>var cookiebar = new ContaoCookiebar(JSON.parse(document.currentScript.dataset.config));</script>
