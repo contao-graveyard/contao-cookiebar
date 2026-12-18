@@ -26,7 +26,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\UriSigner;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[Route('/cookiebar', defaults: ['_scope' => 'frontend'])]
@@ -66,7 +66,7 @@ readonly class CookiebarController
             return new Response('The URL must contain a valid locale.', Response::HTTP_BAD_REQUEST);
         }
 
-        $strUrl = StringUtil::stripInsertTags((string) $request->get('redirect'));
+        $strUrl = StringUtil::stripInsertTags((string) $request->query->get('redirect'));
 
         if (!Validator::isUrl($strUrl))
         {
@@ -126,7 +126,7 @@ readonly class CookiebarController
                     return $error;
                 }
 
-                Cookiebar::log((int) $request->get('configId'), $request->get('referrer'), null, $request->get('cookies'));
+                Cookiebar::log((int) $request->query->get('configId'), $request->query->get('referrer'), null, $request->query->all('cookies') ?: null);
                 break;
         }
 
@@ -167,7 +167,7 @@ readonly class CookiebarController
                     return $this->error('Missing parameter: ' . $parameter);
                 }
             }
-            elseif (!$request->get($parameter))
+            elseif (!$request->query->get($parameter))
             {
                 return $this->error('Missing parameter: ' . $parameter);
             }

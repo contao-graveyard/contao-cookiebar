@@ -24,7 +24,7 @@ class CookieLogCallbackListener
     public function escapeColumns(array $row, string $label, DataContainer $dc, array $columns): array
     {
         return array_map(
-            static fn ($value): string => StringUtil::specialchars((string) $value),
+            static fn ($value): string => StringUtil::specialchars((string) $value, false, false),
             $columns,
         );
     }

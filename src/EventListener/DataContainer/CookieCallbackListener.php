@@ -55,7 +55,7 @@ readonly class CookieCallbackListener
         $request = $this->requestStack->getCurrentRequest();
         $session = $this->requestStack->getSession();
 
-        switch ($action = $request->get('act'))
+        switch ($action = $request->query->get('act'))
         {
             case 'deleteAll':
             case 'copyAll':
