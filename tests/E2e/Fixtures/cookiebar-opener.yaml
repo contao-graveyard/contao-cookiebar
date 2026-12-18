@@ -1,0 +1,7 @@
+tl_content:
+    content_opener:
+        pid: '@article_home'
+        ptable: tl_article
+        sorting: 384
+        tstamp: 1765000000
+        type: cookiebar_opener

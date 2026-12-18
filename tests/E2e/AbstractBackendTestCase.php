@@ -8,6 +8,20 @@ use Contao\E2eTesting\Browser\BackendBrowser;
 
 abstract class AbstractBackendTestCase extends AbstractCookiebarTestCase
 {
+    public function testListsTheCookiesInTheBackend(): void
+    {
+        $backend = self::managedEdition()->createBackendBrowser();
+        $backend->loginOrReuseSessionAs('k.jones', 'backend');
+
+        $backend->visit('/contao?do=cookiebar&table=tl_cookie&id='.self::managedEdition()->database()->fixtures()->value('group_analytics'));
+
+        $list = $backend->page()->locator('#main');
+
+        $this->assertMatchesRegularExpression('~E2E script <span style="color:#999;padding-left:3px">\[[^\]]+\]</span>~', $list->innerHTML());
+        $this->assertStringContainsString('Unpublished <img src=x onerror=alert(3)>', $list->innerText());
+        $this->assertSame(0, $list->locator('img[src="x"]')->count(), 'The title must not be rendered as HTML.');
+    }
+
     public function testManagesTheCookiebarInTheBackend(): void
     {
         $backend = self::managedEdition()->createBackendBrowser();

@@ -23,7 +23,7 @@
     <div{{ inner_attributes }}>
         <div id="cookiebar-desc" class="cc-head">
             {% block header %}
-                {{ description|default|csp_inline_styles|insert_tag_raw|encode_email|raw }}
+                {{ description|default|sanitize_html('contao')|csp_inline_styles|encode_email|insert_tag_raw }}
             {% endblock %}
         </div>
 
@@ -43,7 +43,7 @@
 
         <div class="cc-info">
             {% block info %}
-                {{ infoDescription|default|csp_inline_styles|insert_tag_raw|encode_email|raw }}
+                {{ infoDescription|default|sanitize_html('contao')|csp_inline_styles|encode_email|insert_tag_raw }}
                 {% for name, link in infoUrls %}
                     <a class="cc-focus" href="{{ link }}">{{ name }}</a>
                 {% endfor %}

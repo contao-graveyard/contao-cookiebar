@@ -21,6 +21,7 @@ use Contao\CoreBundle\InsertTag\OutputType;
 use Contao\CoreBundle\InsertTag\ResolvedInsertTag;
 use Contao\CoreBundle\InsertTag\ResolvedParameters;
 use Contao\CoreBundle\String\HtmlAttributes;
+use Contao\StringUtil;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[AsInsertTag('cookiebar')]
@@ -57,6 +58,6 @@ readonly class CookiebarInsertTag
             ->setIfExists('title', $parameters->get(2))
         ;
 
-        return \sprintf('<a%s>%s</a>', $attributes, $label);
+        return \sprintf('<a%s>%s</a>', $attributes, StringUtil::specialchars($label));
     }
 }
