@@ -48,7 +48,7 @@ class CookieGroupCallbackListener
 
                 $sessionFields = $session->all();
 
-                $currentIds = $action == 'deleteAll' ? $sessionFields['CURRENT']['IDS'] : $sessionFields['CLIPBOARD']['tl_cookie']['id'];
+                $currentIds = $action == 'deleteAll' ? $sessionFields['CURRENT']['IDS'] : $sessionFields['CLIPBOARD']['tl_cookie_group']['id'];
 
                 // Set allowed cookie IDs (delete multiple)
                 if (is_array($currentIds))
@@ -57,15 +57,15 @@ class CookieGroupCallbackListener
 
                     foreach ($currentIds as $id)
                     {
-                        $objGroup = $this->connection->fetchOne("SELECT id, pid, identifier FROM tl_cookie_group WHERE id=?", [$id]);
+                        $identifier = $this->connection->fetchOne("SELECT identifier FROM tl_cookie_group WHERE id=?", [$id]);
 
-                        if ($objGroup->numRows < 1)
+                        if (false === $identifier)
                         {
                             continue;
                         }
 
                         // Locked groups cannot be deleted or copied
-                        if ($objGroup->identifier !== 'lock')
+                        if ($identifier !== 'lock')
                         {
                             $arrIds[] = $id;
                         }
@@ -79,11 +79,11 @@ class CookieGroupCallbackListener
                     {
                         if (empty($arrIds))
                         {
-                            $sessionFields['CLIPBOARD']['tl_cookie'] = $arrIds;
+                            $sessionFields['CLIPBOARD']['tl_cookie_group'] = $arrIds;
                         }
                         else
                         {
-                            $sessionFields['CLIPBOARD']['tl_cookie']['id'] = $arrIds;
+                            $sessionFields['CLIPBOARD']['tl_cookie_group']['id'] = $arrIds;
                         }
                     }
                 }

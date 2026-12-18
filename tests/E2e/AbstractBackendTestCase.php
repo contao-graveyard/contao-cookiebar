@@ -141,6 +141,48 @@ abstract class AbstractBackendTestCase extends AbstractCookiebarTestCase
         $this->assertStringContainsString('Global', $page->locator('#main')->innerText());
     }
 
+    public function testKeepsLockedRecordsWhenDeletingMultiple(): void
+    {
+        $database = self::managedEdition()->database();
+        $connection = $database->connection();
+        $essentialGroupId = (int) $database->fixtures()->value('group_essential');
+
+        $connection->insert('tl_cookie', [
+            'pid' => $essentialGroupId,
+            'sorting' => 256,
+            'tstamp' => 1765000000,
+            'title' => 'Removable',
+            'type' => 'default',
+            'token' => 'e2e_removable',
+            'published' => 1,
+        ]);
+
+        $backend = self::managedEdition()->createBackendBrowser();
+        $backend->loginOrReuseSessionAs('k.jones', 'backend');
+
+        $this->deleteAllRecords($backend, '/contao?do=cookiebar&table=tl_cookie&id='.$essentialGroupId);
+
+        $this->assertSame(['Session'], $connection->fetchFirstColumn('SELECT title FROM tl_cookie WHERE pid = ?', [$essentialGroupId]), 'Only the locked cookie must be kept.');
+
+        $this->deleteAllRecords($backend, '/contao?do=cookiebar&table=tl_cookie_group&id='.$database->fixtures()->value('cookiebar_default'));
+
+        $this->assertSame(['Essential'], $connection->fetchFirstColumn('SELECT title FROM tl_cookie_group'), 'Only the locked group must be kept.');
+    }
+
+    private function deleteAllRecords(BackendBrowser $backend, string $path): void
+    {
+        $page = $backend->page();
+
+        $backend->visit($path.'&act=select');
+
+        foreach ($page->locator('input[name="IDS[]"]')->all() as $checkbox) {
+            $checkbox->check();
+        }
+
+        $page->evaluate('() => { window.confirm = () => true; }');
+        $backend->waitForNavigation(static fn () => $page->locator('button[name="delete"]')->click());
+    }
+
     private function assertRendersEveryType(BackendBrowser $backend): void
     {
         $page = $backend->page();

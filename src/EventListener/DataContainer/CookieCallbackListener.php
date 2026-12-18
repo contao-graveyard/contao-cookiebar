@@ -72,15 +72,15 @@ readonly class CookieCallbackListener
 
                     foreach ($currentIds as $id)
                     {
-                        $objCookies = $this->connection->fetchOne("SELECT id, pid, identifier FROM tl_cookie WHERE id=?", [$id]);
+                        $identifier = $this->connection->fetchOne("SELECT identifier FROM tl_cookie WHERE id=?", [$id]);
 
-                        if ($objCookies->numRows < 1)
+                        if (false === $identifier)
                         {
                             continue;
                         }
 
                         // Locked groups cannot be deleted or copied
-                        if ($objCookies->identifier !== 'lock')
+                        if ($identifier !== 'lock')
                         {
                             $arrIds[] = $id;
                         }
