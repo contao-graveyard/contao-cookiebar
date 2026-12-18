@@ -15,7 +15,7 @@
 # Cookie bar Templates
 There are already three templates for a different presentation of the cookie bar.
 
-<img src="https://www.oveleon.de/share/github-assets/contao-cookiebar/cookiebar_example.jpg">
+<img src="images/cookiebar_example.jpg">
 
 | Template                       | Description                                                                                                                                    |
 |--------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -36,7 +36,7 @@ Template | Description
 `ccb_element_blocker.html5` | Returns the template which is output instead of blocked content elements. All styles that apply here are defined directly in this template.
 
 <div align="center">
-    <img src="https://www.oveleon.de/share/github-assets/contao-cookiebar/content-element-blocked-1.png">
+    <img src="images/content-element-blocked-1.png">
     <p><i>Example blocked content elements</i></p>
 </div>
 

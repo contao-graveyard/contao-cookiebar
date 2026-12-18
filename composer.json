@@ -1,5 +1,5 @@
 {
-    "name": "oveleon/contao-cookiebar",
+    "name": "contao-graveyard/contao-cookiebar",
     "type": "contao-bundle",
     "description": "Contao Cookiebar",
     "keywords": [
@@ -8,7 +8,7 @@
         "consent",
         "opt in"
     ],
-    "homepage": "https://www.oveleon.de/cookiebar.html",
+    "homepage": "https://github.com/contao-graveyard/contao-cookiebar",
     "license": "AGPL-3.0-or-later",
     "authors": [
         {
@@ -52,6 +52,9 @@
     "conflict": {
         "contao/core": "*"
     },
+    "replace": {
+        "oveleon/contao-cookiebar": "self.version"
+    },
     "autoload": {
         "psr-4": {
             "Oveleon\\ContaoCookiebar\\": "src/"
@@ -73,9 +76,9 @@
         "contao-manager-plugin": "Oveleon\\ContaoCookiebar\\ContaoManager\\Plugin"
     },
     "support": {
-        "issues": "https://github.com/oveleon/contao-cookiebar/issues",
-        "source": "https://github.com/oveleon/contao-cookiebar",
-        "docs": "https://github.com/oveleon/contao-cookiebar"
+        "issues": "https://github.com/contao-graveyard/contao-cookiebar/issues",
+        "source": "https://github.com/contao-graveyard/contao-cookiebar",
+        "docs": "https://github.com/contao-graveyard/contao-cookiebar"
     },
     "config": {
         "allow-plugins": {

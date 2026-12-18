@@ -73,4 +73,4 @@ contao:
             - javascript
 ```
 
-See also "[Extended usage](https://github.com/oveleon/contao-cookiebar/blob/master/docs/EXTENDED_USAGE.md)".
+See also "[Extended usage](EXTENDED_USAGE.md)".

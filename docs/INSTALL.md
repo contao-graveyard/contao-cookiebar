@@ -14,7 +14,7 @@
 
 # Install
 ```
-$ composer require oveleon/contao-cookiebar
+$ composer require contao-graveyard/contao-cookiebar
 ```
 
 The cookie bar can also be installed via the Contao Manager. Just find the package and click on add. For more information, see [Contao Manager](https://docs.contao.org/manual/en/installation/install-extensions/).
