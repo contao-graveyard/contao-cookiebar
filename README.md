@@ -2,9 +2,6 @@
 > **This is an unofficial fork of [oveleon/contao-cookiebar](https://github.com/oveleon/contao-cookiebar).**
 > It is not affiliated with, maintained by or supported by Oveleon.
 >
-> The fork exists because issues in the original repository go without triage, pull requests without review, and
-> fixes stay unreleased for months.
->
 > Report bugs for this fork in [its own issue tracker](https://github.com/contao-graveyard/contao-cookiebar/issues).
 
 <p align="center">
