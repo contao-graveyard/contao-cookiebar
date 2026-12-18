@@ -12,7 +12,7 @@
     },
     "default": {
       "css": [
-        "/bundles/contaocookiebar/default.00b012e7.css"
+        "/bundles/contaocookiebar/default.ce6629e1.css"
       ],
       "js": [
         "/bundles/contaocookiebar/default.31d6cfe0.js"
@@ -20,7 +20,7 @@
     },
     "simple": {
       "css": [
-        "/bundles/contaocookiebar/simple.20b653dc.css"
+        "/bundles/contaocookiebar/simple.ba28fe10.css"
       ],
       "js": [
         "/bundles/contaocookiebar/simple.31d6cfe0.js"
