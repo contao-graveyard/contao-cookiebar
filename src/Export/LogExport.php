@@ -90,7 +90,7 @@ class LogExport
                         $row['confirmed'] = implode("\n", $arrConfig);
                     }
 
-                    fputcsv($handle, $row, ';');
+                    fputcsv($handle, array_map(static::neutralizeFormula(...), $row), ';');
                 }
             }
 
@@ -122,5 +122,15 @@ class LogExport
         ];
 
         return strtr($format, $formatMapping);
+    }
+
+    private static function neutralizeFormula(mixed $value): mixed
+    {
+        if (\is_string($value) && '' !== $value && str_contains("=+-@\t\r", $value[0]))
+        {
+            return "'" . $value;
+        }
+
+        return $value;
     }
 }

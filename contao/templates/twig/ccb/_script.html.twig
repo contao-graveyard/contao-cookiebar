@@ -10,10 +10,8 @@ if (parent.cookiebar) {
 }
 function redirectIfNecessary() {
     if (parent.cookiebar.cookieExists({{ cookie.id }})) {
-        const decoder = document.createElement('textarea');
-        decoder.innerHTML = '{{ redirect }}';
-        window.frameElement.src = '{{ redirect }}';
-        window.location.href = decoder.value;
+        window.frameElement.src = '{{ redirectUrl|e('js') }}';
+        window.location.href = '{{ redirectUrl|e('js') }}';
     }
 }
 </script>

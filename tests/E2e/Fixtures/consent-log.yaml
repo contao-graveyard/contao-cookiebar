@@ -1,0 +1,8 @@
+tl_cookie_log:
+    log_formula:
+        tstamp: 1765000000
+        cid: '@cookiebar_default'
+        version: 1
+        domain: '=HYPERLINK("https://example.com")'
+        url: /
+        ip: 127.0.0.0

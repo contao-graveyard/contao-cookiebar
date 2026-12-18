@@ -1,0 +1,17 @@
+tl_cookie_group:
+    group_unpublished:
+        pid: '@cookiebar_default'
+        sorting: 512
+        tstamp: 1765000000
+        title: Unpublished group
+        published: 0
+
+tl_cookie:
+    cookie_in_unpublished_group:
+        pid: '@group_unpublished'
+        sorting: 128
+        tstamp: 1765000000
+        title: Hidden
+        type: default
+        token: e2e_hidden_group
+        published: 1

@@ -26,6 +26,7 @@ use Oveleon\ContaoCookiebar\Utils\TwigRenderTrait;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -38,6 +39,7 @@ readonly class CookiebarController
         private ContaoFramework $framework,
         private TranslatorInterface $translator,
         private bool $consentLog,
+        private UriSigner $uriSigner,
     ){}
 
     /**
@@ -57,13 +59,17 @@ readonly class CookiebarController
             throw new PageNotFoundException();
         }
 
+        if (!$this->uriSigner->check($request->getPathInfo() . '?' . $request->getQueryString()))
+        {
+            return new Response('The URL signature is invalid.', Response::HTTP_FORBIDDEN);
+        }
+
         if (!Validator::isLocale($locale))
         {
             return new Response('The URL must contain a valid locale.', Response::HTTP_BAD_REQUEST);
         }
 
-        // Protect against XSS attacks
-        $strUrl = StringUtil::stripInsertTags(StringUtil::specialchars($request->get('redirect')));
+        $strUrl = StringUtil::stripInsertTags((string) $request->get('redirect'));
 
         if (!Validator::isUrl($strUrl))
         {
@@ -73,7 +79,9 @@ readonly class CookiebarController
         return new Response($this->renderTwigTemplate($objCookie->blockTemplate ?: 'ccb/element_blocker', [
             'locale' => $locale,
             'cookie' => $objCookie,
-            'redirect' => $strUrl,
+            // Protect against XSS attacks
+            'redirect' => StringUtil::specialchars($strUrl),
+            'redirectUrl' => $strUrl,
         ]));
     }
 
@@ -89,6 +97,11 @@ readonly class CookiebarController
         {
             // Delete cookies by their tokens
             case 'delete':
+                if (!$this->isSameOrigin($request))
+                {
+                    return new JsonResponse(['error' => 1, 'message' => 'Cross-origin request'], Response::HTTP_FORBIDDEN);
+                }
+
                 // The `delete` route is now called via POST, so the query string must be split.
                 $queryString = urldecode($request->getContent());
                 parse_str($queryString, $request);
@@ -118,6 +131,18 @@ readonly class CookiebarController
         }
 
         return new JsonResponse(['type' => $module, 'status' => 'OK']);
+    }
+
+    private function isSameOrigin(Request $request): bool
+    {
+        if (null !== ($site = $request->headers->get('Sec-Fetch-Site')))
+        {
+            return 'same-origin' === $site;
+        }
+
+        $origin = $request->headers->get('Origin');
+
+        return null === $origin || $origin === $request->getSchemeAndHttpHost();
     }
 
     /**

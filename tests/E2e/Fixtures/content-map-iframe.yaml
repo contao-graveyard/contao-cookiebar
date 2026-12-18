@@ -1,0 +1,19 @@
+tl_content:
+    content_map:
+        pid: '@article_home'
+        ptable: tl_article
+        sorting: 384
+        tstamp: 1765000000
+        type: unfiltered_html
+        customTpl: content_element/unfiltered_html/googlemaps
+        unfilteredHtml: '<iframe src="https://maps.example.com/embed?q=<b>"></iframe>'
+
+tl_cookie:
+    cookie_map:
+        pid: '@group_analytics'
+        sorting: 640
+        tstamp: 1765000000
+        title: Map
+        type: iframe
+        iframeType: googlemaps
+        published: 1

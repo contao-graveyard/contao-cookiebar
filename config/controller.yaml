@@ -12,3 +12,4 @@ services:
             - '@contao.framework'
             - '@translator'
             - '%contao_cookiebar.consent_log%'
+            - '@uri_signer'

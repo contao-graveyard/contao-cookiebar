@@ -78,6 +78,70 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertMatchesRegularExpression('#<a[^>]+href="[^"]*/privacy(\.html)?"#', $content);
     }
 
+    public function testSignsBlockUrls(): void
+    {
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertSame(1, preg_match('#<iframe[^>]+src="(/cookiebar/block/en/\d+\?[^"]+)"#', $content, $matches), 'The iframe must point to the block page.');
+
+        $url = html_entity_decode($matches[1], \ENT_QUOTES | \ENT_HTML5);
+        $referer = self::managedEdition()->uri('/');
+
+        $signed = $this->requestWithReferer($url, $referer);
+        $this->assertSame(200, $signed->getStatusCode(), $signed->getContent(false));
+        $this->assertStringContainsString('youtube', $signed->getContent());
+
+        $tampered = $this->requestWithReferer(str_replace('dQw4w9WgXcQ', 'tampered', $url), $referer);
+        $this->assertSame(403, $tampered->getStatusCode());
+
+        parse_str((string) parse_url($url, \PHP_URL_QUERY), $query);
+        unset($query['_hash']);
+
+        $unsigned = $this->requestWithReferer(parse_url($url, \PHP_URL_PATH).'?'.http_build_query($query), $referer);
+        $this->assertSame(403, $unsigned->getStatusCode());
+    }
+
+    public function testRejectsInvalidBlockRedirects(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/content-map-iframe.yaml',
+        ]));
+
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertSame(1, preg_match('#<iframe[^>]+src="(/cookiebar/block/en/\d+\?[^"]*maps\.example[^"]*)"#', $content, $matches), 'The map iframe must point to the block page.');
+
+        $block = $this->requestWithReferer(html_entity_decode($matches[1], \ENT_QUOTES | \ENT_HTML5), self::managedEdition()->uri('/'));
+
+        $this->assertSame(400, $block->getStatusCode(), $block->getContent(false));
+    }
+
+    public function testLogsOnlyPublishedCookiesOfTheConfig(): void
+    {
+        $fixtures = self::managedEdition()->database()->fixtures();
+
+        $query = http_build_query([
+            'configId' => $fixtures->value('cookiebar_default'),
+            'referrer' => '/',
+            'cookies' => [
+                (string) $fixtures->value('cookie_script'),
+                (string) $fixtures->value('cookie_unpublished'),
+                '999999',
+            ],
+        ]);
+
+        $response = self::managedEdition()->send(HttpRequest::get('/cookiebar/log?'.$query));
+
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame(['type' => 'log', 'status' => 'OK'], $response->toArray());
+
+        $config = self::managedEdition()->database()->connection()->fetchOne('SELECT config FROM tl_cookie_log ORDER BY id DESC LIMIT 1');
+
+        $this->assertSame([(int) $fixtures->value('cookie_script')], array_map('intval', array_column(unserialize($config), 'id')));
+    }
+
     public function testRejectsInvalidConsentLogUrls(): void
     {
         $query = http_build_query([
@@ -89,6 +153,66 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $this->assertSame(400, $response->getStatusCode());
         $this->assertSame(0, (int) self::managedEdition()->database()->connection()->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
+    }
+
+    public function testDeletesOnlyOptionalPublishedCookies(): void
+    {
+        $response = self::managedEdition()->send(
+            HttpRequest::create('POST', '/cookiebar/delete')
+                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
+                ->withBody(http_build_query(['tokens' => ['e2e_tracking', 'PHPSESSID', 'e2e_unpublished']])),
+        );
+
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+
+        $deleted = array_map(
+            static fn (string $cookie): string => strstr($cookie, '=', true),
+            array_filter($response->getHeaders()['set-cookie'] ?? [], static fn (string $cookie): bool => str_contains($cookie, '=deleted')),
+        );
+
+        $this->assertSame(['e2e_tracking'], array_values(array_unique($deleted)));
+
+        $nested = self::managedEdition()->send(
+            HttpRequest::create('POST', '/cookiebar/delete')
+                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
+                ->withBody(http_build_query(['tokens' => [['e2e_tracking']]])),
+        );
+
+        $this->assertSame(200, $nested->getStatusCode(), $nested->getContent(false));
+    }
+
+    public function testKeepsCookiesOfUnpublishedGroups(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/cookie-group-unpublished.yaml',
+        ]));
+
+        $response = self::managedEdition()->send(
+            HttpRequest::create('POST', '/cookiebar/delete')
+                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
+                ->withBody(http_build_query(['tokens' => ['e2e_tracking', 'e2e_hidden_group']])),
+        );
+
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+        $this->assertStringContainsString('e2e_tracking=deleted', implode("\n", $response->getHeaders()['set-cookie'] ?? []));
+        $this->assertStringNotContainsString('e2e_hidden_group', implode("\n", $response->getHeaders()['set-cookie'] ?? []));
+    }
+
+    public function testRejectsCrossSiteDeleteRequests(): void
+    {
+        $request = HttpRequest::create('POST', '/cookiebar/delete')
+            ->withHeader('Content-Type', 'application/x-www-form-urlencoded')
+            ->withBody(http_build_query(['tokens' => ['e2e_tracking']]))
+        ;
+
+        $crossSite = self::managedEdition()->send($request->withHeader('Sec-Fetch-Site', 'cross-site'));
+        $this->assertSame(403, $crossSite->getStatusCode());
+        $this->assertArrayNotHasKey('set-cookie', $crossSite->getHeaders(false));
+
+        $foreignOrigin = self::managedEdition()->send($request->withHeader('Origin', 'https://evil.example'));
+        $this->assertSame(403, $foreignOrigin->getStatusCode());
     }
 
     protected function requestPage(string $path, string|null $host = null): ResponseInterface
@@ -105,6 +229,11 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
 
         return $response;
+    }
+
+    private function requestWithReferer(string $url, string $referer): ResponseInterface
+    {
+        return self::managedEdition()->send(HttpRequest::get($url)->withHeader('Referer', $referer));
     }
 
     private function scriptPosition(string $content): int
