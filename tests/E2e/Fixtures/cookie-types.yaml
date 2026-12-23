@@ -1,0 +1,189 @@
+tl_cookie_config:
+    config_confirmed:
+        tstamp: 1765000000
+        title: Confirmed config
+        type: script
+        sourceUrl: https://config-confirmed.invalid/config.js
+        sourceLoadingMode: '1'
+        scriptConfig: window.configConfirmed = true;
+        scriptPosition: '3'
+        scriptLoadingMode: '1'
+    config_unconfirmed:
+        tstamp: 1765000000
+        title: Unconfirmed config
+        type: script
+        sourceUrl: https://config-unconfirmed.invalid/config.js
+        sourceLoadingMode: '2'
+        scriptConfig: window.configUnconfirmed = true;
+        scriptPosition: '3'
+        scriptLoadingMode: '2'
+    config_always:
+        tstamp: 1765000000
+        title: Permanent config
+        type: script
+        sourceUrl: https://config-always.invalid/config.js
+        sourceLoadingMode: '3'
+        scriptConfig: window.configAlways = true;
+        scriptPosition: '3'
+        scriptLoadingMode: '3'
+    config_tag_manager:
+        tstamp: 1765000000
+        title: Tag manager config
+        type: tagManager
+        vendorId: GTM-E2E
+        googleConsentMode: 1
+
+tl_cookie:
+    cookie_type_script:
+        pid: '@group_analytics'
+        sorting: 1024
+        tstamp: 1765000000
+        title: Script
+        type: script
+        token: e2e_script
+        sourceUrl: https://script.invalid/script.js
+        sourceLoadingMode: '1'
+        scriptConfirmed: window.typeScript = true;
+        scriptPosition: '1'
+        published: 0
+    cookie_type_template:
+        pid: '@group_analytics'
+        sorting: 1152
+        tstamp: 1765000000
+        title: Template
+        type: template
+        token: e2e_template
+        scriptTemplate: analytics_e2e
+        scriptPosition: '1'
+        published: 0
+    cookie_type_google_analytics:
+        pid: '@group_analytics'
+        sorting: 1280
+        tstamp: 1765000000
+        title: Google Analytics
+        type: googleAnalytics
+        token: e2e_google_analytics
+        vendorId: G-E2E
+        published: 0
+    cookie_type_google_consent_mode:
+        pid: '@group_analytics'
+        sorting: 1408
+        tstamp: 1765000000
+        title: Google consent mode
+        type: googleConsentMode
+        token: e2e_google_consent_mode
+        vendorId: G-E2E
+        gcmMode: a:1:{i:0;s:17:"analytics_storage";}
+        published: 0
+    cookie_type_facebook_pixel:
+        pid: '@group_analytics'
+        sorting: 1536
+        tstamp: 1765000000
+        title: Facebook pixel
+        type: facebookPixel
+        token: e2e_facebook_pixel
+        vendorId: '1234'
+        published: 0
+    cookie_type_matomo:
+        pid: '@group_analytics'
+        sorting: 1664
+        tstamp: 1765000000
+        title: Matomo
+        type: matomo
+        token: e2e_matomo
+        vendorId: '1'
+        vendorUrl: https://matomo.invalid
+        published: 0
+    cookie_type_matomo_tag_manager:
+        pid: '@group_analytics'
+        sorting: 1792
+        tstamp: 1765000000
+        title: Matomo tag manager
+        type: matomoTagManager
+        token: e2e_matomo_tag_manager
+        vendorId: e2e
+        vendorUrl: https://matomo.invalid
+        published: 0
+    cookie_type_etracker:
+        pid: '@group_analytics'
+        sorting: 1920
+        tstamp: 1765000000
+        title: etracker
+        type: etracker
+        token: e2e_etracker
+        vendorId: e2e
+        published: 0
+    cookie_type_vimeo:
+        pid: '@group_analytics'
+        sorting: 2048
+        tstamp: 1765000000
+        title: Vimeo
+        type: iframe
+        iframeType: vimeo
+        token: e2e_vimeo
+        published: 0
+    cookie_type_googlemaps:
+        pid: '@group_analytics'
+        sorting: 2176
+        tstamp: 1765000000
+        title: Google Maps
+        type: iframe
+        iframeType: googlemaps
+        token: e2e_googlemaps
+        published: 0
+    cookie_type_openstreetmap:
+        pid: '@group_analytics'
+        sorting: 2304
+        tstamp: 1765000000
+        title: OpenStreetMap
+        type: iframe
+        iframeType: openstreetmap
+        token: e2e_openstreetmap
+        published: 0
+    cookie_type_unconfirmed:
+        pid: '@group_analytics'
+        sorting: 2432
+        tstamp: 1765000000
+        title: Unconfirmed script
+        type: script
+        sourceUrl: https://unconfirmed.invalid/script.js
+        sourceLoadingMode: '2'
+        scriptUnconfirmed: window.typeUnconfirmed = true;
+        scriptPosition: '1'
+        published: 0
+    cookie_multiple_tokens:
+        pid: '@group_analytics'
+        sorting: 2560
+        tstamp: 1765000000
+        title: Multiple tokens
+        type: default
+        token: 'e2e_first, e2e_second'
+        published: 0
+
+tl_content:
+    content_type_vimeo:
+        pid: '@article_home'
+        ptable: tl_article
+        sorting: 1024
+        tstamp: 1765000000
+        type: vimeo
+        vimeo: '1234'
+        invisible: 1
+    content_type_googlemaps:
+        pid: '@article_home'
+        ptable: tl_article
+        sorting: 1152
+        tstamp: 1765000000
+        type: unfiltered_html
+        customTpl: content_element/unfiltered_html/googlemaps
+        unfilteredHtml: '<iframe src="https://www.google.com/maps/embed?pb=e2e"></iframe>'
+        invisible: 1
+    content_type_openstreetmap:
+        pid: '@article_home'
+        ptable: tl_article
+        sorting: 1280
+        tstamp: 1765000000
+        type: unfiltered_html
+        customTpl: content_element/unfiltered_html/openstreetmap
+        unfilteredHtml: '<iframe src="https://www.openstreetmap.org/export/embed.html"></iframe>'
+        invisible: 1
