@@ -189,7 +189,7 @@ export class ContaoCookiebar {
      * @param {onResourceLoadedCallback} callback
      */
     onResourceLoaded(cookieId, callback) {
-        onResourceLoaded(cookieId, callback, this);
+        onResourceLoaded('_' + cookieId, callback, this);
     }
 
     /**
