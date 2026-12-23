@@ -83,37 +83,44 @@ readonly class CookiebarController
     }
 
     /**
+     * Delete cookies by their tokens
+     */
+    #[Route('/delete', name: 'cookiebar_delete', methods: ['POST'])]
+    public function delete(Request $request): JsonResponse
+    {
+        if (!$request->isXmlHttpRequest())
+        {
+            return new JsonResponse(['error' => 1, 'message' => 'Not an Ajax request'], Response::HTTP_FORBIDDEN);
+        }
+
+        $this->framework->initialize();
+
+        // The `delete` route is now called via POST, so the query string must be split.
+        $queryString = urldecode($request->getContent());
+        parse_str($queryString, $parameters);
+
+        if ($error = $this->errorMissingParameter($parameters, ['tokens']))
+        {
+            return $error;
+        }
+
+        $response = new JsonResponse(['type' => 'delete', 'status' => 'OK']);
+
+        Cookiebar::deleteCookieByToken($parameters['tokens'], $request->getHost(), $response);
+
+        return $response;
+    }
+
+    /**
      * Execute various functions
      */
-    #[Route('/{module}', name: 'cookiebar_prepare', defaults: ['_token_check' => false], requirements: ['module' => 'delete|log'])]
+    #[Route('/{module}', name: 'cookiebar_prepare', requirements: ['module' => 'log'])]
     public function execute(Request $request, $module): JsonResponse
     {
         $this->framework->initialize();
 
         switch($module)
         {
-            // Delete cookies by their tokens
-            case 'delete':
-                if (!$this->isSameOrigin($request))
-                {
-                    return new JsonResponse(['error' => 1, 'message' => 'Cross-origin request'], Response::HTTP_FORBIDDEN);
-                }
-
-                // The `delete` route is now called via POST, so the query string must be split.
-                $queryString = urldecode($request->getContent());
-                parse_str($queryString, $parameters);
-
-                if ($error = $this->errorMissingParameter($parameters, ['tokens']))
-                {
-                    return $error;
-                }
-
-                $response = new JsonResponse(['type' => $module, 'status' => 'OK']);
-
-                Cookiebar::deleteCookieByToken($parameters['tokens'], $request->getHost(), $response);
-
-                return $response;
-
             // Add new log entry
             case 'log':
                 if (!$this->consentLog)
@@ -131,18 +138,6 @@ readonly class CookiebarController
         }
 
         return new JsonResponse(['type' => $module, 'status' => 'OK']);
-    }
-
-    private function isSameOrigin(Request $request): bool
-    {
-        if (null !== ($site = $request->headers->get('Sec-Fetch-Site')))
-        {
-            return 'same-origin' === $site;
-        }
-
-        $origin = $request->headers->get('Origin');
-
-        return null === $origin || $origin === $request->getSchemeAndHttpHost();
     }
 
     /**
