@@ -1,0 +1,11 @@
+tl_cookie:
+    cookie_vendor_id:
+        pid: '@group_analytics'
+        sorting: 1024
+        tstamp: 1765000000
+        title: Vendor ID
+        type: matomo
+        token: e2e_vendor
+        vendorId: '1,injectCode`1`'
+        vendorUrl: https://vendor.invalid/
+        published: 1

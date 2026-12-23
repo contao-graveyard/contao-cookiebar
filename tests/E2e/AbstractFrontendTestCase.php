@@ -389,6 +389,26 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertSame(403, $foreignOrigin->getStatusCode());
     }
 
+    public function testEscapesTheVendorId(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/cookie-vendor-id.yaml',
+        ]));
+
+        $browser = self::managedEdition()->createBrowser();
+        $page = $browser->page();
+        $page->addInitScript('window.codeInjected = false; window.injectCode = () => { window.codeInjected = true; };');
+
+        $browser->visit('/');
+        $page->waitForSelector('.contao-cookiebar.cc-active');
+        $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+
+        $this->assertSame('1,injectCode`1`', $page->evaluate("() => window._paq.find(([name]) => name === 'setSiteId')[1]"));
+        $this->assertFalse($page->evaluate('() => window.codeInjected'), 'The vendor ID must not run as code.');
+    }
+
     public function testInsertsTheScriptsAtTheirPosition(): void
     {
         self::managedEdition()->resetDatabase(new FixtureSet([
