@@ -446,6 +446,7 @@ export class ContaoCookiebar {
         if (true === deleteCookies && arrDelete.length) {
             const request = new XMLHttpRequest();
             request.open('POST', '/cookiebar/delete', true);
+            request.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
             request.send(serialize({ tokens: arrDelete }));
         }
     }

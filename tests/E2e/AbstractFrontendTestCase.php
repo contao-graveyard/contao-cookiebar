@@ -325,7 +325,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
     {
         $response = self::managedEdition()->send(
             HttpRequest::create('POST', '/cookiebar/delete')
-                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
+                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'X-Requested-With' => 'XMLHttpRequest', 'Content-Type' => 'application/x-www-form-urlencoded'])
                 ->withBody(http_build_query(['tokens' => ['e2e_tracking', 'PHPSESSID', 'e2e_unpublished']])),
         );
 
@@ -348,7 +348,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $nested = self::managedEdition()->send(
             HttpRequest::create('POST', '/cookiebar/delete')
-                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
+                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'X-Requested-With' => 'XMLHttpRequest', 'Content-Type' => 'application/x-www-form-urlencoded'])
                 ->withBody(http_build_query(['tokens' => [['e2e_tracking']]])),
         );
 
@@ -365,7 +365,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $response = self::managedEdition()->send(
             HttpRequest::create('POST', '/cookiebar/delete')
-                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/x-www-form-urlencoded'])
+                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'X-Requested-With' => 'XMLHttpRequest', 'Content-Type' => 'application/x-www-form-urlencoded'])
                 ->withBody(http_build_query(['tokens' => ['e2e_tracking', 'e2e_hidden_group']])),
         );
 
@@ -377,16 +377,59 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
     public function testRejectsCrossSiteDeleteRequests(): void
     {
         $request = HttpRequest::create('POST', '/cookiebar/delete')
-            ->withHeader('Content-Type', 'application/x-www-form-urlencoded')
+            ->withHeaders(['Content-Type' => 'application/x-www-form-urlencoded', 'Cookie' => 'e2e_tracking=1'])
             ->withBody(http_build_query(['tokens' => ['e2e_tracking']]))
         ;
 
-        $crossSite = self::managedEdition()->send($request->withHeader('Sec-Fetch-Site', 'cross-site'));
-        $this->assertSame(403, $crossSite->getStatusCode());
-        $this->assertArrayNotHasKey('set-cookie', $crossSite->getHeaders(false));
+        $this->assertDeleteRejected($request->withHeader('Sec-Fetch-Site', 'cross-site'));
+        $this->assertDeleteRejected($request->withHeader('Origin', 'https://evil.example'));
+    }
 
-        $foreignOrigin = self::managedEdition()->send($request->withHeader('Origin', 'https://evil.example'));
-        $this->assertSame(403, $foreignOrigin->getStatusCode());
+    public function testRejectsDeleteRequestsWithoutAnyOrigin(): void
+    {
+        foreach (['application/x-www-form-urlencoded', 'text/plain', 'application/json'] as $contentType)
+        {
+            $this->assertDeleteRejected(
+                HttpRequest::create('POST', '/cookiebar/delete')
+                    ->withHeaders(['Content-Type' => $contentType, 'Cookie' => 'e2e_tracking=1'])
+                    ->withBody(http_build_query(['tokens' => ['e2e_tracking']])),
+            );
+        }
+    }
+
+    public function testDeletesCookiesViaPostOnly(): void
+    {
+        $this->assertDeleteRejected(
+            HttpRequest::create('GET', '/cookiebar/delete')
+                ->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'X-Requested-With' => 'XMLHttpRequest', 'Content-Type' => 'application/x-www-form-urlencoded', 'Cookie' => 'e2e_tracking=1'])
+                ->withBody(http_build_query(['tokens' => ['e2e_tracking']])),
+        );
+    }
+
+    public function testWithdrawingTheConsentDeletesTheCookies(): void
+    {
+        $browser = self::managedEdition()->createBrowser();
+        $page = $browser->page();
+
+        $browser->visit('/');
+        $page->waitForSelector('.contao-cookiebar.cc-active');
+        $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+        $page->evaluate("() => { document.cookie = 'e2e_tracking=1; path=/'; document.cookie = 'e2e_other=1; path=/'; }");
+
+        $this->assertStringContainsString('e2e_tracking=1', $page->evaluate('() => document.cookie'));
+
+        $delete = $page->waitForResponse('**/cookiebar/delete', ['action' => <<<'JS'
+            cookiebar.show();
+            document.querySelectorAll('.contao-cookiebar input[name="cookie[]"]:not(:disabled)').forEach(input => { input.checked = false; });
+            document.querySelector('.contao-cookiebar [data-save]').click();
+            JS]);
+
+        $this->assertSame(200, $delete->status());
+
+        $cookies = $page->evaluate('() => document.cookie');
+
+        $this->assertStringNotContainsString('e2e_tracking', $cookies, 'The cookie must be deleted.');
+        $this->assertStringContainsString('e2e_other=1', $cookies, 'Other cookies must be kept.');
     }
 
     public function testEscapesTheVendorId(): void
@@ -529,6 +572,15 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
 
         return $response;
+    }
+
+    private function assertDeleteRejected(HttpRequest $request): void
+    {
+        $response = self::managedEdition()->send($request);
+
+        $this->assertGreaterThanOrEqual(400, $response->getStatusCode());
+        $this->assertLessThan(500, $response->getStatusCode());
+        $this->assertStringNotContainsString('e2e_tracking=', implode("\n", $response->getHeaders(false)['set-cookie'] ?? []), 'No cookie may be deleted.');
     }
 
     private function requestWithReferer(string $url, string $referer): ResponseInterface
