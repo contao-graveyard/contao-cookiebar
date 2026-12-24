@@ -213,7 +213,7 @@ class Cookie extends AbstractCookie
         );
 
         $this->addScript(
-            "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)} gtag('js',new Date());gtag('config','" . $this->vendorId . "'" . ($this->scriptConfig ? ' ,' . $this->scriptConfig : '') . ")",
+            "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)} gtag('js',new Date());gtag('config'," . json_encode((string) $this->vendorId) . ($this->scriptConfig ? ' ,' . $this->scriptConfig : '') . ")",
             self::LOAD_CONFIRMED,
             self::POS_HEAD
         );
@@ -241,7 +241,7 @@ class Cookie extends AbstractCookie
                 $this->alwaysLoadTagJS ? self::LOAD_ALWAYS : self::LOAD_CONFIRMED
             );
 
-            $gtagInit = "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)} gtag('js',new Date()); gtag('config','" . $this->vendorId . "'); ";
+            $gtagInit = "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)} gtag('js',new Date()); gtag('config'," . json_encode((string) $this->vendorId) . "); ";
         }
 
         if ($this->alwaysLoadTagJS)
@@ -282,7 +282,7 @@ class Cookie extends AbstractCookie
     private function addFacebookPixel(): void
     {
         $this->addScript(
-            "!function(f,b,e,v,n,t,s){if (f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if (!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window, document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init', '" . $this->vendorId . "');fbq('track', 'PageView');",
+            "!function(f,b,e,v,n,t,s){if (f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if (!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window, document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init', " . json_encode((string) $this->vendorId) . ");fbq('track', 'PageView');",
             self::LOAD_CONFIRMED,
             self::POS_HEAD
         );
@@ -296,7 +296,7 @@ class Cookie extends AbstractCookie
         $url = str_ends_with($this->vendorUrl, '/') ? $this->vendorUrl : $this->vendorUrl . '/';
 
         $this->addScript(
-            "var _paq = window._paq = window._paq || []; " . ($this->scriptConfig ?: "_paq.push(['trackPageView']); _paq.push(['enableLinkTracking']);") . " (function() { var u='" . $url . "'; _paq.push(['setTrackerUrl', u+'matomo.php']); _paq.push(['setSiteId', " . json_encode((string) $this->vendorId) . "]); var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0]; g.type='text/javascript'; g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);})();",
+            "var _paq = window._paq = window._paq || []; " . ($this->scriptConfig ?: "_paq.push(['trackPageView']); _paq.push(['enableLinkTracking']);") . " (function() { var u=" . json_encode($url) . "; _paq.push(['setTrackerUrl', u+'matomo.php']); _paq.push(['setSiteId', " . json_encode((string) $this->vendorId) . "]); var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0]; g.type='text/javascript'; g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);})();",
             self::LOAD_CONFIRMED,
             self::POS_HEAD
         );
@@ -325,7 +325,7 @@ class Cookie extends AbstractCookie
         }
 
         $this->addScript(
-            " var _mtm = window._mtm = window._mtm || []; _mtm.push({'mtm.startTime': (new Date().getTime()), 'event': 'mtm.Start'}); var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0]; g.type='text/javascript'; g.async=true; g.src='".$url."js/container_".$this->vendorId.".js'; s.parentNode.insertBefore(g,s);",
+            " var _mtm = window._mtm = window._mtm || []; _mtm.push({'mtm.startTime': (new Date().getTime()), 'event': 'mtm.Start'}); var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0]; g.type='text/javascript'; g.async=true; g.src=" . json_encode($url . 'js/container_' . $this->vendorId . '.js') . "; s.parentNode.insertBefore(g,s);",
             self::LOAD_CONFIRMED,
             self::POS_HEAD
         );

@@ -222,6 +222,43 @@ abstract class AbstractConsentTestCase extends AbstractCookiebarTestCase
         $this->assertNull($this->page->evaluate('() => window.cookiebarE2e ?? null'), 'Other cookies must stay blocked.');
     }
 
+    #[DataProvider('vendorFields')]
+    public function testRunsNoScriptFromTheVendorFields(string $table, string $record, string $type, string $field): void
+    {
+        $value = "'+(window.vendorInjected=1)+'";
+
+        self::managedEdition()->database()->connection()->update($table, [
+            'type' => $type,
+            $field => 'vendorUrl' === $field ? "https://matomo.invalid/$value/" : $value,
+        ], ['id' => $this->fixtureId($record)]);
+
+        $cookie = 'tl_cookie' === $table ? $record : 'cookie_script';
+        $this->publishCookie($cookie);
+
+        if ('tl_cookie_config' === $table)
+        {
+            self::managedEdition()->database()->connection()->update('tl_cookie', ['globalConfig' => $this->fixtureId($record)], ['id' => $this->fixtureId($cookie)]);
+        }
+
+        $this->openPage();
+        $this->clickButton('data-accept-all');
+
+        $this->assertTrue($this->page->evaluate("() => [...document.scripts].some(script => script.textContent.includes('vendorInjected'))"), 'The script must be added.');
+        $this->assertFalse($this->page->evaluate("() => 'vendorInjected' in window"), 'The value must not run as code.');
+    }
+
+    public static function vendorFields(): iterable
+    {
+        yield 'Google Analytics' => ['tl_cookie', 'cookie_type_google_analytics', 'googleAnalytics', 'vendorId'];
+        yield 'Google consent mode' => ['tl_cookie', 'cookie_type_google_consent_mode', 'googleConsentMode', 'vendorId'];
+        yield 'Facebook pixel' => ['tl_cookie', 'cookie_type_facebook_pixel', 'facebookPixel', 'vendorId'];
+        yield 'Matomo' => ['tl_cookie', 'cookie_type_matomo', 'matomo', 'vendorId'];
+        yield 'Matomo URL' => ['tl_cookie', 'cookie_type_matomo', 'matomo', 'vendorUrl'];
+        yield 'Matomo tag manager' => ['tl_cookie', 'cookie_type_matomo_tag_manager', 'matomoTagManager', 'vendorId'];
+        yield 'Matomo tag manager URL' => ['tl_cookie', 'cookie_type_matomo_tag_manager', 'matomoTagManager', 'vendorUrl'];
+        yield 'Google Tag Manager' => ['tl_cookie_config', 'config_tag_manager', 'tagManager', 'vendorId'];
+    }
+
     private function openPage(): void
     {
         $this->browser = self::managedEdition()->createBrowser();
