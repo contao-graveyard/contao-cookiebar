@@ -21,6 +21,10 @@ export default class ConsentLogger {
             cookies: this.storage.get()?.cookies,
         });
 
-        fetch(`/cookiebar/log?${params}`, { method: 'GET' });
+        fetch('/cookiebar/log', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: new URLSearchParams(params),
+        });
     }
 }

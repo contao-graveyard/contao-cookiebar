@@ -322,7 +322,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
             ],
         ]);
 
-        $response = self::managedEdition()->send(HttpRequest::get('/cookiebar/log?'.$query));
+        $response = $this->sendLogRequest($query);
 
         $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
         $this->assertSame(['type' => 'log', 'status' => 'OK'], $response->toArray());
@@ -339,10 +339,24 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
             'referrer' => '/"><script>alert(1)</script>',
         ]);
 
-        $response = self::managedEdition()->send(HttpRequest::get('/cookiebar/log?'.$query));
+        $response = $this->sendLogRequest($query);
 
         $this->assertSame(400, $response->getStatusCode());
         $this->assertSame(0, (int) self::managedEdition()->database()->connection()->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
+    }
+
+    public function testLogsTheConsentOnlyViaAjax(): void
+    {
+        $database = self::managedEdition()->database();
+        $query = http_build_query(['configId' => $database->fixtures()->value('cookiebar_default'), 'referrer' => '/']);
+
+        $this->assertSame(405, self::managedEdition()->send(HttpRequest::get('/cookiebar/log?'.$query))->getStatusCode());
+        $this->assertSame(400, $this->sendLogRequest($query, [])->getStatusCode(), 'Contao must reject form requests without a token.');
+        $this->assertSame(403, $this->sendLogRequest($query, ['Content-Type' => 'application/json'])->getStatusCode());
+        $this->assertSame(0, (int) $database->connection()->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
+
+        $this->assertSame(200, $this->sendLogRequest($query)->getStatusCode());
+        $this->assertSame(1, (int) $database->connection()->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
     }
 
     public function testDeletesOnlyOptionalPublishedCookies(): void
@@ -437,7 +451,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $browser->visit('/');
         $page->waitForSelector('.contao-cookiebar.cc-active');
-        $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+        $page->waitForResponse('**/cookiebar/log', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
         $page->evaluate("() => { document.cookie = 'e2e_tracking=1; path=/'; document.cookie = 'e2e_other=1; path=/'; }");
 
         $this->assertStringContainsString('e2e_tracking=1', $page->evaluate('() => document.cookie'));
@@ -470,7 +484,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $browser->visit('/');
         $page->waitForSelector('.contao-cookiebar.cc-active');
-        $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+        $page->waitForResponse('**/cookiebar/log', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
 
         $this->assertSame('1,injectCode`1`', $page->evaluate("() => window._paq.find(([name]) => name === 'setSiteId')[1]"));
         $this->assertFalse($page->evaluate('() => window.codeInjected'), 'The vendor ID must not run as code.');
@@ -489,7 +503,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $browser->visit('/');
         $page->waitForSelector('.contao-cookiebar.cc-active');
-        $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+        $page->waitForResponse('**/cookiebar/log', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
 
         $positions = $page->evaluate(<<<'JS'
             () => Object.fromEntries(['cookie', 'config'].flatMap(source => ['below', 'above', 'head'].map(position => {
@@ -542,7 +556,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $this->assertNull($page->evaluate('() => window.cookiebarE2e ?? null'));
 
-        $log = $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+        $log = $page->waitForResponse('**/cookiebar/log', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
 
         $this->assertSame(200, $log->status());
         $this->assertSame('confirmed', $page->evaluate('() => window.cookiebarE2e ?? null'), 'The confirmed script must run.');
@@ -596,6 +610,18 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
 
         return $response;
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private function sendLogRequest(string $body, array $headers = ['X-Requested-With' => 'XMLHttpRequest']): ResponseInterface
+    {
+        return self::managedEdition()->send(
+            HttpRequest::create('POST', '/cookiebar/log')
+                ->withHeaders(['Content-Type' => 'application/x-www-form-urlencoded', ...$headers])
+                ->withBody($body),
+        );
     }
 
     private function assertDeleteRejected(HttpRequest $request): void

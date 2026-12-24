@@ -100,5 +100,5 @@ Cookiebar::getConfigByPage(PageModel|int $varPage);
 Route | Parameter | Description
 ---------- | ----------- | -----------
 `/cookiebar/delete` | `tokens` (POST body) | Deletes the given cookies by their token. POST only, with the header `X-Requested-With: XMLHttpRequest`; only tokens of published, optional cookies are deleted
-`/cookiebar/log` | `configId`,`version` | Creates a new log entry
+`/cookiebar/log` | `configId`, `referrer`, `cookies` (POST body) | Creates a new log entry. POST only, with the header `X-Requested-With: XMLHttpRequest`
 `/cookiebar/block/[locale]/[id]` | `redirect`, `_hash` | Block page for iframes. The URL must be signed with the `uri_signer` service, otherwise it answers 403

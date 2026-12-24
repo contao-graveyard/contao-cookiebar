@@ -115,30 +115,30 @@ readonly class CookiebarController
     /**
      * Execute various functions
      */
-    #[Route('/{module}', name: 'cookiebar_prepare', requirements: ['module' => 'log'])]
-    public function execute(Request $request, $module): JsonResponse
+    #[Route('/log', name: 'cookiebar_log', methods: ['POST'])]
+    public function log(Request $request): JsonResponse
     {
-        $this->framework->initialize();
-
-        switch($module)
+        if (!$this->consentLog)
         {
-            // Add new log entry
-            case 'log':
-                if (!$this->consentLog)
-                {
-                    throw new PageNotFoundException();
-                }
-
-                if ($error = $this->errorMissingParameter($request, ['configId']))
-                {
-                    return $error;
-                }
-
-                Cookiebar::log((int) $request->query->get('configId'), $request->query->get('referrer'), null, $request->query->all('cookies') ?: null);
-                break;
+            throw new PageNotFoundException();
         }
 
-        return new JsonResponse(['type' => $module, 'status' => 'OK']);
+        if (!$request->isXmlHttpRequest())
+        {
+            return new JsonResponse(['error' => 1, 'message' => 'Not an Ajax request'], Response::HTTP_FORBIDDEN);
+        }
+
+        $this->framework->initialize();
+
+        if ($error = $this->errorMissingParameter($request->request->all(), ['configId']))
+        {
+            return $error;
+        }
+
+        // Add new log entry
+        Cookiebar::log($request->request->getInt('configId'), $request->request->get('referrer'), null, $request->request->all('cookies') ?: null);
+
+        return new JsonResponse(['type' => 'log', 'status' => 'OK']);
     }
 
     /**
@@ -152,18 +152,11 @@ readonly class CookiebarController
     /**
      * Return error if the given parameters are not set
      */
-    private function errorMissingParameter($request, array $arrParameter): JsonResponse|null
+    private function errorMissingParameter(array $request, array $arrParameter): JsonResponse|null
     {
         foreach ($arrParameter as $parameter)
         {
-            if (is_array($request))
-            {
-                if (!isset($request[$parameter]))
-                {
-                    return $this->error('Missing parameter: ' . $parameter);
-                }
-            }
-            elseif (!$request->query->get($parameter))
+            if (empty($request[$parameter]))
             {
                 return $this->error('Missing parameter: ' . $parameter);
             }

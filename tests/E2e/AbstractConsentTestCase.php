@@ -222,6 +222,32 @@ abstract class AbstractConsentTestCase extends AbstractCookiebarTestCase
         $this->assertNull($this->page->evaluate('() => window.cookiebarE2e ?? null'), 'Other cookies must stay blocked.');
     }
 
+    public function testLogsNoConsentFromAnotherSite(): void
+    {
+        $this->openPage();
+
+        $connection = self::managedEdition()->database()->connection();
+        $url = self::managedEdition()->uri('/cookiebar/log').'?configId='.$this->fixtureId('cookiebar_default').'&referrer=/&cookies[]='.$this->fixtureId('cookie_script');
+
+        $this->page->route('http://other-site.invalid/', static function (RouteInterface $route): void
+        {
+            $route->fulfill([
+                'status' => 200,
+                'contentType' => 'text/html',
+                'body' => '<!DOCTYPE html>',
+            ]);
+        });
+
+        $this->assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
+
+        $this->page->goto('http://other-site.invalid/');
+        $this->assertSame('http://other-site.invalid', $this->page->evaluate('() => location.origin'));
+
+        $response = $this->page->waitForResponse('**/cookiebar/log?**', ['action' => 'new Image().src = '.json_encode($url)]);
+        $this->assertSame(405, $response->status());
+        $this->assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'), 'Another site must not create log entries.');
+    }
+
     #[DataProvider('iframeAttributes')]
     public function testRunsNoScriptFromTheIframeUrl(string $attributes): void
     {
@@ -322,7 +348,7 @@ abstract class AbstractConsentTestCase extends AbstractCookiebarTestCase
 
     private function clickButton(string $attribute): void
     {
-        $this->page->waitForResponse('**/cookiebar/log?**', ['action' => "cookiebar.show(); document.querySelector('.contao-cookiebar [$attribute]').click();"]);
+        $this->page->waitForResponse('**/cookiebar/log', ['action' => "cookiebar.show(); document.querySelector('.contao-cookiebar [$attribute]').click();"]);
         $this->page->waitForLoadState('networkidle');
     }
 
@@ -333,7 +359,7 @@ abstract class AbstractConsentTestCase extends AbstractCookiebarTestCase
     {
         $ids = json_encode(array_map($this->fixtureId(...), $cookies));
 
-        $this->page->waitForResponse('**/cookiebar/log?**', ['action' => $this->saveScript("$ids.includes(Number(input.value))")]);
+        $this->page->waitForResponse('**/cookiebar/log', ['action' => $this->saveScript("$ids.includes(Number(input.value))")]);
     }
 
     /**
