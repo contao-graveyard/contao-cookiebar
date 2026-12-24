@@ -58,15 +58,15 @@ class LogExport
         $db = Database::getInstance();
 
         do {
-            $result = $db->execute("SELECT
+            $result = $db->prepare("SELECT
                     `id`, `cid` as config, `version`,
-                    FROM_UNIXTIME(tstamp, '".$dateFormat."') as date,
-                    FROM_UNIXTIME(tstamp, '".$timeFormat."') as time,
+                    FROM_UNIXTIME(tstamp, ?) as date,
+                    FROM_UNIXTIME(tstamp, ?) as time,
                     domain, url, ip,
                     config as confirmed
                 FROM tl_cookie_log
                 LIMIT $offset, $batch"
-            );
+            )->execute($dateFormat, $timeFormat);
 
             $data = $result->fetchAllAssoc();
 
