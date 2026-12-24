@@ -306,6 +306,59 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         yield 'slash before the attribute' => ['<iframe/src="https://maps.example.com/embed"></iframe>', 'https://maps.example.com/embed'];
         yield 'without a protocol' => ['<iframe src="//maps.example.com/embed"></iframe>', '//maps.example.com/embed'];
         yield 'relative URL' => ['<iframe src="/maps/embed"></iframe>', '/maps/embed'];
+        yield 'without quotes' => ['<iframe src=https://maps.example.com/embed></iframe>', 'https://maps.example.com/embed'];
+        yield 'spaces' => ['<iframe src = "https://maps.example.com/embed"></iframe>', 'https://maps.example.com/embed'];
+        yield 'src in the title' => ['<iframe title="src=\'x\'" src="https://maps.example.com/embed"></iframe>', 'https://maps.example.com/embed'];
+    }
+
+    #[DataProvider('quotes')]
+    public function testKeepsTheQuotesOfBlockedIframes(string $quote): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/content-map-iframe.yaml',
+        ]));
+
+        $database = self::managedEdition()->database();
+
+        $iframe = '<iframe width='.$quote.'5'.$quote.' src='.$quote.'https://maps.example.com/embed'.$quote.'></iframe>';
+        $database->connection()->update('tl_content', ['unfilteredHtml' => $iframe], ['id' => $database->fixtures()->value('content_map')]);
+
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertStringContainsString('<iframe data-ccb-id='.$quote.$database->fixtures()->value('cookie_map').$quote.' src='.$quote.'/cookiebar/block/en/', $content);
+        $this->assertStringContainsString(' data-src='.$quote.'https://maps.example.com/embed'.$quote.' width='.$quote.'5'.$quote.'></iframe>', $content);
+    }
+
+    public static function quotes(): iterable
+    {
+        yield 'double' => ['"'];
+        yield 'single' => ["'"];
+        yield 'escaped double' => ['\\"'];
+        yield 'escaped single' => ["\\'"];
+    }
+
+    #[DataProvider('iframeBoundaries')]
+    public function testKeepsTheTagBoundariesOfIframes(string $html): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/content-map-iframe.yaml',
+        ]));
+
+        $database = self::managedEdition()->database();
+
+        $database->connection()->update('tl_content', ['unfilteredHtml' => $html], ['id' => $database->fixtures()->value('content_map')]);
+
+        $this->assertStringContainsString($html, $this->requestPage('/')->getContent());
+    }
+
+    public static function iframeBoundaries(): iterable
+    {
+        yield 'nested iframe' => ['<iframe><iframe a"b="></iframe><style>" src=y></iframe><img src=x onerror=alert(1)></style>'];
+        yield 'src in the title' => ['<iframe title="a src="></iframe><p title=" onload=alert(1) ">x</p>'];
     }
 
     public function testLogsOnlyPublishedCookiesOfTheConfig(): void
