@@ -6,6 +6,7 @@ namespace Oveleon\ContaoCookiebar\Tests\E2e;
 
 use Contao\E2eTesting\Http\HttpRequest;
 use Contao\InstallationRecipe\Fixture\FixtureSet;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
@@ -267,7 +268,8 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertSame(403, $unsigned->getStatusCode());
     }
 
-    public function testRejectsInvalidBlockRedirects(): void
+    #[DataProvider('blockedIframes')]
+    public function testRejectsInvalidBlockRedirects(string $iframe, string|null $url): void
     {
         self::managedEdition()->resetDatabase(new FixtureSet([
             __DIR__.'/Fixtures/base.yaml',
@@ -275,13 +277,35 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
             __DIR__.'/Fixtures/content-map-iframe.yaml',
         ]));
 
+        $database = self::managedEdition()->database();
+
+        $database->connection()->update('tl_content', ['unfilteredHtml' => $iframe], ['id' => $database->fixtures()->value('content_map')]);
+
         $content = $this->requestPage('/')->getContent();
 
-        $this->assertSame(1, preg_match('#<iframe[^>]+src="(/cookiebar/block/en/\d+\?[^"]*maps\.example[^"]*)"#', $content, $matches), 'The map iframe must point to the block page.');
+        $this->assertSame(1, preg_match('#<iframe[^>]+data-ccb-id="'.$database->fixtures()->value('cookie_map').'"\s+src="(/cookiebar/block/en/\d+\?[^"]*)"#', $content, $matches), $iframe.' must point to the block page.');
 
         $block = $this->requestWithReferer(html_entity_decode($matches[1], \ENT_QUOTES | \ENT_HTML5), self::managedEdition()->uri('/'));
 
-        $this->assertSame(400, $block->getStatusCode(), $block->getContent(false));
+        $this->assertSame(null === $url ? 400 : 200, $block->getStatusCode(), $iframe);
+
+        if (null !== $url)
+        {
+            $this->assertSame(1, preg_match("#window\.location\.href = '([^']+)'#", $block->getContent(), $redirect), $iframe);
+            $this->assertSame($url, json_decode('"'.preg_replace('/\\\\x([0-9A-F]{2})/', '\\\\u00$1', $redirect[1]).'"'), $iframe);
+        }
+    }
+
+    public static function blockedIframes(): iterable
+    {
+        yield 'invalid characters' => ['<iframe src="https://maps.example.com/embed?q=<b>"></iframe>', null];
+        yield 'JavaScript' => ['<iframe src="javascript:alert(1)"></iframe>', 'javascript%3Aalert(1)'];
+        yield 'JavaScript with a port' => ['<iframe src="JavaScript:80/alert(1)"></iframe>', 'JavaScript%3A80/alert(1)'];
+        yield 'entities' => ['<iframe src="https://maps.example.com/embed?a=1&amp;copy=2"></iframe>', 'https://maps.example.com/embed?a=1&copy=2'];
+        yield 'uppercase attribute' => ['<iframe SRC="https://maps.example.com/embed"></iframe>', 'https://maps.example.com/embed'];
+        yield 'slash before the attribute' => ['<iframe/src="https://maps.example.com/embed"></iframe>', 'https://maps.example.com/embed'];
+        yield 'without a protocol' => ['<iframe src="//maps.example.com/embed"></iframe>', '//maps.example.com/embed'];
+        yield 'relative URL' => ['<iframe src="/maps/embed"></iframe>', '/maps/embed'];
     }
 
     public function testLogsOnlyPublishedCookiesOfTheConfig(): void

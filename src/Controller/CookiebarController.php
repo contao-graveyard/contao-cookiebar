@@ -67,6 +67,7 @@ readonly class CookiebarController
         }
 
         $strUrl = StringUtil::stripInsertTags((string) $request->query->get('redirect'));
+        $strUrl = StringUtil::decodeEntities(StringUtil::specialcharsUrl($strUrl, false, true));
 
         if (!Validator::isUrl($strUrl))
         {
@@ -77,7 +78,7 @@ readonly class CookiebarController
             'locale' => $locale,
             'cookie' => $objCookie,
             // Protect against XSS attacks
-            'redirect' => StringUtil::specialchars($strUrl),
+            'redirect' => StringUtil::specialchars($strUrl, false, true),
             'redirectUrl' => $strUrl,
         ]));
     }

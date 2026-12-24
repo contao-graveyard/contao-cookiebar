@@ -346,7 +346,7 @@ class KernelRequestListener
                             $search = 'src=' . $quote;
                             $replace = 'data-ccb-id=' . $quote . $cookie['id'] . $quote . '  src=' . $quote . $this->signBlockUrl($strBlockUrl, $matches[3][$i]) . $quote . ' data-src=' . $quote;
 
-                            $iframe = str_replace($search, $replace, $iframePattern);
+                            $iframe = str_ireplace($search, $replace, $iframePattern);
                             $buffer = str_replace($iframePattern, $iframe, $buffer);
                         }
                     }

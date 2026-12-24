@@ -222,6 +222,30 @@ abstract class AbstractConsentTestCase extends AbstractCookiebarTestCase
         $this->assertNull($this->page->evaluate('() => window.cookiebarE2e ?? null'), 'Other cookies must stay blocked.');
     }
 
+    #[DataProvider('iframeAttributes')]
+    public function testRunsNoScriptFromTheIframeUrl(string $attributes): void
+    {
+        $this->publishCookie('cookie_type_googlemaps');
+
+        self::managedEdition()->database()->connection()->update('tl_content', [
+            'unfilteredHtml' => '<iframe '.$attributes.'></iframe><iframe src="https://www.google.com/maps/embed?pb=e2e"></iframe>',
+            'invisible' => 0,
+        ], ['id' => $this->fixtureId('content_type_googlemaps')]);
+
+        $this->openPage();
+        $this->clickButton('data-accept-all');
+        $this->visit();
+        $this->waitForExternalRequest('https://www.google.com/maps/embed?pb=e2e');
+
+        $this->assertNull($this->page->evaluate('() => window.injectedOrigin ?? null'), 'The URL must not run as code.');
+    }
+
+    public static function iframeAttributes(): iterable
+    {
+        yield 'src' => ['src="javascript:void(parent.injectedOrigin=parent.location.origin)"'];
+        yield 'data-src' => ['data-src="javascript:void(parent.injectedOrigin=parent.location.origin)" src="https://www.google.com/maps/embed?pb=e2e"'];
+    }
+
     #[DataProvider('vendorFields')]
     public function testRunsNoScriptFromTheVendorFields(string $table, string $record, string $type, string $field): void
     {
