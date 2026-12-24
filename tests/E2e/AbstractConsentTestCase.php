@@ -222,6 +222,93 @@ abstract class AbstractConsentTestCase extends AbstractCookiebarTestCase
         $this->assertNull($this->page->evaluate('() => window.cookiebarE2e ?? null'), 'Other cookies must stay blocked.');
     }
 
+    public function testLogsNoConsentFromAnotherSite(): void
+    {
+        $this->openPage();
+
+        $connection = self::managedEdition()->database()->connection();
+        $url = self::managedEdition()->uri('/cookiebar/log').'?configId='.$this->fixtureId('cookiebar_default').'&referrer=/&cookies[]='.$this->fixtureId('cookie_script');
+
+        $this->page->route('http://other-site.invalid/', static function (RouteInterface $route): void
+        {
+            $route->fulfill([
+                'status' => 200,
+                'contentType' => 'text/html',
+                'body' => '<!DOCTYPE html>',
+            ]);
+        });
+
+        $this->assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
+
+        $this->page->goto('http://other-site.invalid/');
+        $this->assertSame('http://other-site.invalid', $this->page->evaluate('() => location.origin'));
+
+        $response = $this->page->waitForResponse('**/cookiebar/log?**', ['action' => 'new Image().src = '.json_encode($url)]);
+        $this->assertSame(405, $response->status());
+        $this->assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'), 'Another site must not create log entries.');
+    }
+
+    #[DataProvider('iframeAttributes')]
+    public function testRunsNoScriptFromTheIframeUrl(string $attributes): void
+    {
+        $this->publishCookie('cookie_type_googlemaps');
+
+        self::managedEdition()->database()->connection()->update('tl_content', [
+            'unfilteredHtml' => '<iframe '.$attributes.'></iframe><iframe src="https://www.google.com/maps/embed?pb=e2e"></iframe>',
+            'invisible' => 0,
+        ], ['id' => $this->fixtureId('content_type_googlemaps')]);
+
+        $this->openPage();
+        $this->clickButton('data-accept-all');
+        $this->visit();
+        $this->waitForExternalRequest('https://www.google.com/maps/embed?pb=e2e');
+
+        $this->assertNull($this->page->evaluate('() => window.injectedOrigin ?? null'), 'The URL must not run as code.');
+    }
+
+    public static function iframeAttributes(): iterable
+    {
+        yield 'src' => ['src="javascript:void(parent.injectedOrigin=parent.location.origin)"'];
+        yield 'data-src' => ['data-src="javascript:void(parent.injectedOrigin=parent.location.origin)" src="https://www.google.com/maps/embed?pb=e2e"'];
+    }
+
+    #[DataProvider('vendorFields')]
+    public function testRunsNoScriptFromTheVendorFields(string $table, string $record, string $type, string $field): void
+    {
+        $value = "'+(window.vendorInjected=1)+'";
+
+        self::managedEdition()->database()->connection()->update($table, [
+            'type' => $type,
+            $field => 'vendorUrl' === $field ? "https://matomo.invalid/$value/" : $value,
+        ], ['id' => $this->fixtureId($record)]);
+
+        $cookie = 'tl_cookie' === $table ? $record : 'cookie_script';
+        $this->publishCookie($cookie);
+
+        if ('tl_cookie_config' === $table)
+        {
+            self::managedEdition()->database()->connection()->update('tl_cookie', ['globalConfig' => $this->fixtureId($record)], ['id' => $this->fixtureId($cookie)]);
+        }
+
+        $this->openPage();
+        $this->clickButton('data-accept-all');
+
+        $this->assertTrue($this->page->evaluate("() => [...document.scripts].some(script => script.textContent.includes('vendorInjected'))"), 'The script must be added.');
+        $this->assertFalse($this->page->evaluate("() => 'vendorInjected' in window"), 'The value must not run as code.');
+    }
+
+    public static function vendorFields(): iterable
+    {
+        yield 'Google Analytics' => ['tl_cookie', 'cookie_type_google_analytics', 'googleAnalytics', 'vendorId'];
+        yield 'Google consent mode' => ['tl_cookie', 'cookie_type_google_consent_mode', 'googleConsentMode', 'vendorId'];
+        yield 'Facebook pixel' => ['tl_cookie', 'cookie_type_facebook_pixel', 'facebookPixel', 'vendorId'];
+        yield 'Matomo' => ['tl_cookie', 'cookie_type_matomo', 'matomo', 'vendorId'];
+        yield 'Matomo URL' => ['tl_cookie', 'cookie_type_matomo', 'matomo', 'vendorUrl'];
+        yield 'Matomo tag manager' => ['tl_cookie', 'cookie_type_matomo_tag_manager', 'matomoTagManager', 'vendorId'];
+        yield 'Matomo tag manager URL' => ['tl_cookie', 'cookie_type_matomo_tag_manager', 'matomoTagManager', 'vendorUrl'];
+        yield 'Google Tag Manager' => ['tl_cookie_config', 'config_tag_manager', 'tagManager', 'vendorId'];
+    }
+
     private function openPage(): void
     {
         $this->browser = self::managedEdition()->createBrowser();
@@ -261,7 +348,7 @@ abstract class AbstractConsentTestCase extends AbstractCookiebarTestCase
 
     private function clickButton(string $attribute): void
     {
-        $this->page->waitForResponse('**/cookiebar/log?**', ['action' => "cookiebar.show(); document.querySelector('.contao-cookiebar [$attribute]').click();"]);
+        $this->page->waitForResponse('**/cookiebar/log', ['action' => "cookiebar.show(); document.querySelector('.contao-cookiebar [$attribute]').click();"]);
         $this->page->waitForLoadState('networkidle');
     }
 
@@ -272,7 +359,7 @@ abstract class AbstractConsentTestCase extends AbstractCookiebarTestCase
     {
         $ids = json_encode(array_map($this->fixtureId(...), $cookies));
 
-        $this->page->waitForResponse('**/cookiebar/log?**', ['action' => $this->saveScript("$ids.includes(Number(input.value))")]);
+        $this->page->waitForResponse('**/cookiebar/log', ['action' => $this->saveScript("$ids.includes(Number(input.value))")]);
     }
 
     /**

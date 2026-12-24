@@ -6,6 +6,7 @@ namespace Oveleon\ContaoCookiebar\Tests\E2e;
 
 use Contao\E2eTesting\Http\HttpRequest;
 use Contao\InstallationRecipe\Fixture\FixtureSet;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
@@ -267,7 +268,8 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertSame(403, $unsigned->getStatusCode());
     }
 
-    public function testRejectsInvalidBlockRedirects(): void
+    #[DataProvider('blockedIframes')]
+    public function testRejectsInvalidBlockRedirects(string $iframe, string|null $url): void
     {
         self::managedEdition()->resetDatabase(new FixtureSet([
             __DIR__.'/Fixtures/base.yaml',
@@ -275,13 +277,88 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
             __DIR__.'/Fixtures/content-map-iframe.yaml',
         ]));
 
+        $database = self::managedEdition()->database();
+
+        $database->connection()->update('tl_content', ['unfilteredHtml' => $iframe], ['id' => $database->fixtures()->value('content_map')]);
+
         $content = $this->requestPage('/')->getContent();
 
-        $this->assertSame(1, preg_match('#<iframe[^>]+src="(/cookiebar/block/en/\d+\?[^"]*maps\.example[^"]*)"#', $content, $matches), 'The map iframe must point to the block page.');
+        $this->assertSame(1, preg_match('#<iframe[^>]+data-ccb-id="'.$database->fixtures()->value('cookie_map').'"\s+src="(/cookiebar/block/en/\d+\?[^"]*)"#', $content, $matches), $iframe.' must point to the block page.');
 
         $block = $this->requestWithReferer(html_entity_decode($matches[1], \ENT_QUOTES | \ENT_HTML5), self::managedEdition()->uri('/'));
 
-        $this->assertSame(400, $block->getStatusCode(), $block->getContent(false));
+        $this->assertSame(null === $url ? 400 : 200, $block->getStatusCode(), $iframe);
+
+        if (null !== $url)
+        {
+            $this->assertSame(1, preg_match("#window\.location\.href = '([^']+)'#", $block->getContent(), $redirect), $iframe);
+            $this->assertSame($url, json_decode('"'.preg_replace('/\\\\x([0-9A-F]{2})/', '\\\\u00$1', $redirect[1]).'"'), $iframe);
+        }
+    }
+
+    public static function blockedIframes(): iterable
+    {
+        yield 'invalid characters' => ['<iframe src="https://maps.example.com/embed?q=<b>"></iframe>', null];
+        yield 'JavaScript' => ['<iframe src="javascript:alert(1)"></iframe>', 'javascript%3Aalert(1)'];
+        yield 'JavaScript with a port' => ['<iframe src="JavaScript:80/alert(1)"></iframe>', 'JavaScript%3A80/alert(1)'];
+        yield 'entities' => ['<iframe src="https://maps.example.com/embed?a=1&amp;copy=2"></iframe>', 'https://maps.example.com/embed?a=1&copy=2'];
+        yield 'uppercase attribute' => ['<iframe SRC="https://maps.example.com/embed"></iframe>', 'https://maps.example.com/embed'];
+        yield 'slash before the attribute' => ['<iframe/src="https://maps.example.com/embed"></iframe>', 'https://maps.example.com/embed'];
+        yield 'without a protocol' => ['<iframe src="//maps.example.com/embed"></iframe>', '//maps.example.com/embed'];
+        yield 'relative URL' => ['<iframe src="/maps/embed"></iframe>', '/maps/embed'];
+        yield 'without quotes' => ['<iframe src=https://maps.example.com/embed></iframe>', 'https://maps.example.com/embed'];
+        yield 'spaces' => ['<iframe src = "https://maps.example.com/embed"></iframe>', 'https://maps.example.com/embed'];
+        yield 'src in the title' => ['<iframe title="src=\'x\'" src="https://maps.example.com/embed"></iframe>', 'https://maps.example.com/embed'];
+    }
+
+    #[DataProvider('quotes')]
+    public function testKeepsTheQuotesOfBlockedIframes(string $quote): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/content-map-iframe.yaml',
+        ]));
+
+        $database = self::managedEdition()->database();
+
+        $iframe = '<iframe width='.$quote.'5'.$quote.' src='.$quote.'https://maps.example.com/embed'.$quote.'></iframe>';
+        $database->connection()->update('tl_content', ['unfilteredHtml' => $iframe], ['id' => $database->fixtures()->value('content_map')]);
+
+        $content = $this->requestPage('/')->getContent();
+
+        $this->assertStringContainsString('<iframe data-ccb-id='.$quote.$database->fixtures()->value('cookie_map').$quote.' src='.$quote.'/cookiebar/block/en/', $content);
+        $this->assertStringContainsString(' data-src='.$quote.'https://maps.example.com/embed'.$quote.' width='.$quote.'5'.$quote.'></iframe>', $content);
+    }
+
+    public static function quotes(): iterable
+    {
+        yield 'double' => ['"'];
+        yield 'single' => ["'"];
+        yield 'escaped double' => ['\\"'];
+        yield 'escaped single' => ["\\'"];
+    }
+
+    #[DataProvider('iframeBoundaries')]
+    public function testKeepsTheTagBoundariesOfIframes(string $html): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/content-map-iframe.yaml',
+        ]));
+
+        $database = self::managedEdition()->database();
+
+        $database->connection()->update('tl_content', ['unfilteredHtml' => $html], ['id' => $database->fixtures()->value('content_map')]);
+
+        $this->assertStringContainsString($html, $this->requestPage('/')->getContent());
+    }
+
+    public static function iframeBoundaries(): iterable
+    {
+        yield 'nested iframe' => ['<iframe><iframe a"b="></iframe><style>" src=y></iframe><img src=x onerror=alert(1)></style>'];
+        yield 'src in the title' => ['<iframe title="a src="></iframe><p title=" onload=alert(1) ">x</p>'];
     }
 
     public function testLogsOnlyPublishedCookiesOfTheConfig(): void
@@ -298,7 +375,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
             ],
         ]);
 
-        $response = self::managedEdition()->send(HttpRequest::get('/cookiebar/log?'.$query));
+        $response = $this->sendLogRequest($query);
 
         $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
         $this->assertSame(['type' => 'log', 'status' => 'OK'], $response->toArray());
@@ -315,10 +392,24 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
             'referrer' => '/"><script>alert(1)</script>',
         ]);
 
-        $response = self::managedEdition()->send(HttpRequest::get('/cookiebar/log?'.$query));
+        $response = $this->sendLogRequest($query);
 
         $this->assertSame(400, $response->getStatusCode());
         $this->assertSame(0, (int) self::managedEdition()->database()->connection()->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
+    }
+
+    public function testLogsTheConsentOnlyViaAjax(): void
+    {
+        $database = self::managedEdition()->database();
+        $query = http_build_query(['configId' => $database->fixtures()->value('cookiebar_default'), 'referrer' => '/']);
+
+        $this->assertSame(405, self::managedEdition()->send(HttpRequest::get('/cookiebar/log?'.$query))->getStatusCode());
+        $this->assertSame(400, $this->sendLogRequest($query, [])->getStatusCode(), 'Contao must reject form requests without a token.');
+        $this->assertSame(403, $this->sendLogRequest($query, ['Content-Type' => 'application/json'])->getStatusCode());
+        $this->assertSame(0, (int) $database->connection()->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
+
+        $this->assertSame(200, $this->sendLogRequest($query)->getStatusCode());
+        $this->assertSame(1, (int) $database->connection()->fetchOne('SELECT COUNT(*) FROM tl_cookie_log'));
     }
 
     public function testDeletesOnlyOptionalPublishedCookies(): void
@@ -413,7 +504,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $browser->visit('/');
         $page->waitForSelector('.contao-cookiebar.cc-active');
-        $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+        $page->waitForResponse('**/cookiebar/log', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
         $page->evaluate("() => { document.cookie = 'e2e_tracking=1; path=/'; document.cookie = 'e2e_other=1; path=/'; }");
 
         $this->assertStringContainsString('e2e_tracking=1', $page->evaluate('() => document.cookie'));
@@ -446,7 +537,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $browser->visit('/');
         $page->waitForSelector('.contao-cookiebar.cc-active');
-        $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+        $page->waitForResponse('**/cookiebar/log', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
 
         $this->assertSame('1,injectCode`1`', $page->evaluate("() => window._paq.find(([name]) => name === 'setSiteId')[1]"));
         $this->assertFalse($page->evaluate('() => window.codeInjected'), 'The vendor ID must not run as code.');
@@ -465,7 +556,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $browser->visit('/');
         $page->waitForSelector('.contao-cookiebar.cc-active');
-        $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+        $page->waitForResponse('**/cookiebar/log', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
 
         $positions = $page->evaluate(<<<'JS'
             () => Object.fromEntries(['cookie', 'config'].flatMap(source => ['below', 'above', 'head'].map(position => {
@@ -518,7 +609,7 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
 
         $this->assertNull($page->evaluate('() => window.cookiebarE2e ?? null'));
 
-        $log = $page->waitForResponse('**/cookiebar/log?**', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
+        $log = $page->waitForResponse('**/cookiebar/log', ['action' => "document.querySelector('.contao-cookiebar [data-accept-all]').click()"]);
 
         $this->assertSame(200, $log->status());
         $this->assertSame('confirmed', $page->evaluate('() => window.cookiebarE2e ?? null'), 'The confirmed script must run.');
@@ -572,6 +663,18 @@ abstract class AbstractFrontendTestCase extends AbstractCookiebarTestCase
         $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
 
         return $response;
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private function sendLogRequest(string $body, array $headers = ['X-Requested-With' => 'XMLHttpRequest']): ResponseInterface
+    {
+        return self::managedEdition()->send(
+            HttpRequest::create('POST', '/cookiebar/log')
+                ->withHeaders(['Content-Type' => 'application/x-www-form-urlencoded', ...$headers])
+                ->withBody($body),
+        );
     }
 
     private function assertDeleteRejected(HttpRequest $request): void

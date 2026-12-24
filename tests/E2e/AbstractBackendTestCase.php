@@ -50,6 +50,42 @@ abstract class AbstractBackendTestCase extends AbstractCookiebarTestCase
         $this->assertDoesNotMatchRegularExpression('/(^|;)"?=HYPERLINK/m', $csv);
     }
 
+    public function testExportsTheConsentLogWithQuotesInTheDateFormat(): void
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            __DIR__.'/Fixtures/base.yaml',
+            __DIR__.'/Fixtures/cookiebar-below-content.yaml',
+            __DIR__.'/Fixtures/consent-log.yaml',
+        ]));
+
+        $backend = self::managedEdition()->createBackendBrowser();
+        $backend->loginOrReuseSessionAs('k.jones', 'backend');
+
+        $page = $backend->page();
+
+        $backend->visit('/contao?do=settings');
+        $dateFormat = $page->locator('[name="dateFormat"]')->inputValue();
+
+        try
+        {
+            $backend->submitForm('Save', ['adminEmail' => 'k.jones@example.com', 'dateFormat' => "Y'"]);
+            $backend->visit('/contao?do=settings');
+
+            $this->assertSame("Y'", $page->locator('[name="dateFormat"]')->inputValue(), 'The date format must be saved.');
+
+            $backend->visit('/contao?do=cookiebar&table=tl_cookie_log');
+            $export = $page->request()->get(self::managedEdition()->uri($page->locator('a[href*="key=export"]')->first()->getAttribute('href')));
+
+            $this->assertSame(200, $export->status());
+            $this->assertStringContainsString("2025'", $export->text());
+        }
+        finally
+        {
+            $backend->visit('/contao?do=settings');
+            $backend->submitForm('Save', ['dateFormat' => $dateFormat]);
+        }
+    }
+
     public function testMigratesTemplatesBeforeTheSchemaUpdate(): void
     {
         $database = self::managedEdition()->database();
