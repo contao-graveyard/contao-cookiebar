@@ -6,3 +6,17 @@ tl_cookie_log:
         domain: '=HYPERLINK("https://example.com")'
         url: /
         ip: 127.0.0.0
+    log_semicolon:
+        tstamp: 1765000000
+        cid: '@cookiebar_default'
+        version: 1
+        domain: 'https://example.com'
+        url: '/a\";=2+2;b'
+        ip: 127.0.0.0
+    log_quote:
+        tstamp: 1765000000
+        cid: '@cookiebar_default'
+        version: 1
+        domain: 'https://example.com'
+        url: '/a,"=3+3,b'
+        ip: 127.0.0.0
