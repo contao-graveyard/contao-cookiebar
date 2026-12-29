@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Oveleon\ContaoCookiebar\Tests\E2e;
 
 use Contao\E2eTesting\Browser\BackendBrowser;
+use Contao\E2eTesting\Http\HttpRequest;
 use Contao\InstallationRecipe\Fixture\FixtureSet;
 
 abstract class AbstractBackendTestCase extends AbstractCookiebarTestCase
@@ -48,6 +49,32 @@ abstract class AbstractBackendTestCase extends AbstractCookiebarTestCase
 
         $this->assertStringContainsString("'=HYPERLINK", $csv);
         $this->assertDoesNotMatchRegularExpression('/(^|;)"?=HYPERLINK/m', $csv);
+        $this->assertStringContainsString("/a\\\"\";'=2+2;b", $csv);
+        $this->assertStringContainsString("/a,\"\"'=3+3,b", $csv);
+    }
+
+    public function testNeutralizesFormulasAfterACommaInTheLoggedUrl(): void
+    {
+        $edition = self::managedEdition();
+        $configId = $edition->database()->fixtures()->value('cookiebar_default');
+
+        $response = $edition->send(
+            HttpRequest::create('POST', '/cookiebar/log')
+                ->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Content-Type' => 'application/x-www-form-urlencoded'])
+                ->withBody(http_build_query(['configId' => $configId, 'referrer' => '/a,=1+1,b'])),
+        );
+
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+
+        $backend = $edition->createBackendBrowser();
+        $backend->loginOrReuseSessionAs('k.jones', 'backend');
+        $backend->visit('/contao?do=cookiebar&table=tl_cookie_log');
+
+        $page = $backend->page();
+        $csv = $page->request()->get($edition->uri($page->locator('a[href*="key=export"]')->first()->getAttribute('href')))->text();
+
+        $this->assertStringContainsString('/a,', $csv, 'The logged URL must be exported.');
+        $this->assertNotContains('=1+1', str_getcsv($csv, ',', '"', ''), 'The formula must not end up in its own cell.');
     }
 
     public function testExportsTheConsentLogWithQuotesInTheDateFormat(): void

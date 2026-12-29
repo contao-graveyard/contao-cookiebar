@@ -53,7 +53,7 @@ class LogExport
 
         $header = ['id', 'config', 'version', 'date', 'time', 'domain', 'url', 'ip', 'confirmed'];
 
-        fputcsv($handle, $header, ';');
+        fputcsv($handle, $header, ';', escape: '');
 
         $db = Database::getInstance();
 
@@ -90,7 +90,7 @@ class LogExport
                         $row['confirmed'] = implode("\n", $arrConfig);
                     }
 
-                    fputcsv($handle, array_map(static::neutralizeFormula(...), $row), ';');
+                    fputcsv($handle, array_map(static::neutralizeFormula(...), $row), ';', escape: '');
                 }
             }
 
@@ -126,11 +126,11 @@ class LogExport
 
     private static function neutralizeFormula(mixed $value): mixed
     {
-        if (\is_string($value) && '' !== $value && str_contains("=+-@\t\r", $value[0]))
+        if (!\is_string($value))
         {
-            return "'" . $value;
+            return $value;
         }
 
-        return $value;
+        return preg_replace('/(^|[,;"\t\r\n])(?=[=+\-@\t\r])/', "$1'", $value);
     }
 }
